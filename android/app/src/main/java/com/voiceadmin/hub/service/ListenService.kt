@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -39,6 +40,7 @@ class ListenService : Service(), HubClient.Listener {
     private lateinit var speaker: Speaker
     private lateinit var alarm: AlarmPlayer
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     @Volatile
     private var ttsSpeaking = false
@@ -65,6 +67,10 @@ class ListenService : Service(), HubClient.Listener {
 
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "voiceadmin:listen").apply { acquire() }
+        @Suppress("DEPRECATION")
+        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
+            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "voiceadmin:wifi")
+            ?.apply { setReferenceCounted(false); acquire() }
 
         client = HubClient(scope, prefs, this)
         Hub.client = client
@@ -110,6 +116,7 @@ class ListenService : Service(), HubClient.Listener {
         alarm.stop()
         Hub.client = null
         wakeLock?.takeIf { it.isHeld }?.release()
+        wifiLock?.takeIf { it.isHeld }?.release()
         scope.cancel()
         super.onDestroy()
     }

@@ -152,7 +152,11 @@ class HubClient(
     }
 
     fun sendAudio(buf: ByteArray, len: Int) {
-        if (online) ws?.send(buf.toByteString(0, len))
+        val sock = ws ?: return
+        // Tránh dồn khung âm thanh làm rớt WebSocket khi Wi-Fi chập chờn
+        if (online && sock.queueSize() < 96_000L) {
+            sock.send(buf.toByteString(0, len))
+        }
     }
 
     private fun handle(text: String) {

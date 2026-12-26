@@ -18,6 +18,40 @@ from .util import fold
 
 log = logging.getLogger("hub.actions")
 
+if sys.platform == "win32":
+    from ctypes import wintypes
+
+    _u32 = ctypes.WinDLL("user32", use_last_error=True)
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _u32.GetForegroundWindow.argtypes = []
+    _u32.GetForegroundWindow.restype = wintypes.HWND
+    _u32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    _u32.GetWindowLongW.restype = ctypes.c_long
+    _u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    _u32.SetWindowPos.restype = wintypes.BOOL
+    _u32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    _u32.GetWindowTextLengthW.restype = ctypes.c_int
+    _u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    _u32.GetWindowTextW.restype = ctypes.c_int
+    _u32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _u32.IsWindowVisible.restype = wintypes.BOOL
+    _u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    _u32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    _u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    _u32.PostMessageW.restype = wintypes.BOOL
+    _u32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
+    _u32.keybd_event.restype = None
+    _k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _k32.OpenProcess.restype = wintypes.HANDLE
+    _k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    _k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _k32.CloseHandle.restype = wintypes.BOOL
+    _k32.SetThreadExecutionState.argtypes = [wintypes.DWORD]
+    _k32.SetThreadExecutionState.restype = wintypes.DWORD
+else:
+    _u32 = _k32 = None
+
 
 class ActionError(Exception):
     pass
@@ -158,20 +192,19 @@ def browser_exe_candidates(browser: str) -> list[Path]:
 
 
 def _foreground_info() -> tuple[str, bool]:
-    if sys.platform != "win32":
+    if sys.platform != "win32" or _u32 is None:
         return "", False
     try:
-        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
-        hwnd = user32.GetForegroundWindow()
+        hwnd = _u32.GetForegroundWindow()
         if not hwnd:
             return "", False
-        ex_style = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
-        topmost = bool(ex_style & 0x0008)  # WS_EX_TOPMOST
-        n = user32.GetWindowTextLengthW(hwnd)
+        ex_style = _u32.GetWindowLongW(hwnd, -20)
+        topmost = bool(ex_style & 0x0008)
+        n = _u32.GetWindowTextLengthW(hwnd)
         if n <= 0:
             return "", topmost
         buf = ctypes.create_unicode_buffer(n + 1)
-        user32.GetWindowTextW(hwnd, buf, n + 1)
+        _u32.GetWindowTextW(hwnd, buf, n + 1)
         title = buf.value.strip()
         if " - " in title:
             parts = [p.strip() for p in title.split(" - ") if p.strip()]
@@ -183,24 +216,23 @@ def _foreground_info() -> tuple[str, bool]:
 
 
 def detect_now_playing() -> str:
-    """Detect active media title from visible YouTube/Spotify/VLC/SoundCloud windows."""
-    if sys.platform != "win32":
+    """Detect active media title from visible YouTube/Spotify/VLC windows."""
+    if sys.platform != "win32" or _u32 is None:
         return ""
     try:
         from ctypes import wintypes
 
-        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
         found: list[str] = []
         proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
         def cb(hwnd, _lp):
-            if not user32.IsWindowVisible(hwnd):
+            if not _u32.IsWindowVisible(hwnd):
                 return True
-            n = user32.GetWindowTextLengthW(hwnd)
+            n = _u32.GetWindowTextLengthW(hwnd)
             if n <= 0 or n > 240:
                 return True
             buf = ctypes.create_unicode_buffer(n + 1)
-            user32.GetWindowTextW(hwnd, buf, n + 1)
+            _u32.GetWindowTextW(hwnd, buf, n + 1)
             t = buf.value.strip()
             low = t.lower()
             if " - youtube" in low:
@@ -215,7 +247,7 @@ def detect_now_playing() -> str:
                     found.append(f"{clean[:42]} · VLC")
             return True
 
-        user32.EnumWindows(proc_t(cb), 0)
+        _u32.EnumWindows(proc_t(cb), 0)
         return found[0] if found else ""
     except Exception:
         return ""
@@ -520,29 +552,26 @@ class Actions:
         if self.dry_run:
             log.info("[dry-run] hotkey %s", "+".join(parts))
             return f"Phím tắt {'+'.join(p.upper() for p in parts)}"
-        if sys.platform == "win32":
-            user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        if sys.platform == "win32" and _u32 is not None:
             for vk in vks:
-                user32.keybd_event(vk, 0, 0, 0)
+                _u32.keybd_event(vk, 0, 0, 0)
             time.sleep(0.03)
             for vk in reversed(vks):
-                user32.keybd_event(vk, 0, 2, 0)
+                _u32.keybd_event(vk, 0, 2, 0)
         return f"Phím tắt {'+'.join(p.upper() for p in parts)}"
 
     def toggle_always_on_top(self) -> tuple[bool, str]:
         """Toggle Always-on-Top for currently focused window (#2)."""
         self.executed.append(("always_on_top",))
-        if self.dry_run or sys.platform != "win32":
+        if self.dry_run or sys.platform != "win32" or _u32 is None:
             return True, "Đã bật ghim cửa sổ nổi"
-        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
-        hwnd = user32.GetForegroundWindow()
+        hwnd = _u32.GetForegroundWindow()
         if not hwnd:
             raise ActionError("Không có cửa sổ đang chọn")
-        ex_style = user32.GetWindowLongW(hwnd, -20)
+        ex_style = _u32.GetWindowLongW(hwnd, -20)
         is_top = bool(ex_style & 0x0008)
-        # HWND_TOPMOST = -1, HWND_NOTOPMOST = -2; SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043
-        target = -2 if is_top else -1
-        user32.SetWindowPos(hwnd, target, 0, 0, 0, 0, 0x0001 | 0x0002)
+        target = ctypes.c_void_p(-2 if is_top else -1)
+        _u32.SetWindowPos(hwnd, target, 0, 0, 0, 0, 0x0001 | 0x0002)
         title, _ = _foreground_info()
         now_top = not is_top
         name = title or "cửa sổ hiện tại"
@@ -582,10 +611,9 @@ class Actions:
         nxt = (not self.awake) if on is None else bool(on)
         self.awake = nxt
         self.executed.append(("awake", nxt))
-        if not self.dry_run and sys.platform == "win32":
-            # ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001, ES_DISPLAY_REQUIRED = 0x00000002
+        if not self.dry_run and sys.platform == "win32" and _k32 is not None:
             flags = 0x80000003 if nxt else 0x80000000
-            ctypes.windll.kernel32.SetThreadExecutionState(flags)  # type: ignore[attr-defined]
+            _k32.SetThreadExecutionState(flags)
         return nxt, ("Đã bật Giữ máy thức (không tắt màn hình)" if nxt else "Đã tắt Giữ máy thức")
 
     def set_brightness(self, level: int | None = None, delta: int | None = None) -> str:
@@ -608,9 +636,9 @@ class Actions:
 
     def monitor_off(self) -> str:
         self.executed.append(("monitor_off",))
-        if self.dry_run or sys.platform != "win32":
+        if self.dry_run or sys.platform != "win32" or _u32 is None:
             return "Đã tắt màn hình laptop"
-        ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)  # type: ignore[attr-defined]
+        _u32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)
         return "Đã tắt màn hình laptop"
 
     def open_admin_tool(self, tool: str) -> str:
@@ -662,13 +690,12 @@ class Actions:
 
     def _key(self, vk: int, times: int = 1) -> None:
         self.executed.append(("key", vk, times))
-        if self.dry_run:
+        if self.dry_run or _u32 is None:
             log.info("[dry-run] key 0x%X x%d", vk, times)
             return
-        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
         for _ in range(times):
-            user32.keybd_event(vk, 0, 0, 0)
-            user32.keybd_event(vk, 0, 2, 0)
+            _u32.keybd_event(vk, 0, 0, 0)
+            _u32.keybd_event(vk, 0, 2, 0)
 
     def system_control(self, action: str, value: int | float | None = None) -> str:
         if action == "volume_set":
@@ -719,38 +746,39 @@ class Actions:
 
 
 def _close_windows(needle: str) -> int:  # pragma: no cover - needs real desktop
+    if _u32 is None or _k32 is None:
+        return 0
     from ctypes import wintypes
 
-    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32  # type: ignore[attr-defined]
     own = os.getpid()
     proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def exe_stem(pid: int) -> str:
-        h = kernel32.OpenProcess(0x1000, False, pid)
+        h = _k32.OpenProcess(0x1000, False, pid)
         if not h:
             return ""
         try:
             buf = ctypes.create_unicode_buffer(520)
             size = wintypes.DWORD(520)
-            if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+            if _k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
                 return Path(buf.value).stem
             return ""
         finally:
-            kernel32.CloseHandle(h)
+            _k32.CloseHandle(h)
 
     title_hits: list[int] = []
     proc_hits: list[int] = []
 
     def cb(hwnd, _lp):
-        if not user32.IsWindowVisible(hwnd):
+        if not _u32.IsWindowVisible(hwnd):
             return True
-        n = user32.GetWindowTextLengthW(hwnd)
+        n = _u32.GetWindowTextLengthW(hwnd)
         if n == 0:
             return True
         buf = ctypes.create_unicode_buffer(n + 1)
-        user32.GetWindowTextW(hwnd, buf, n + 1)
+        _u32.GetWindowTextW(hwnd, buf, n + 1)
         pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        _u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         if pid.value == own:
             return True
         stem = fold(exe_stem(pid.value))
@@ -762,8 +790,8 @@ def _close_windows(needle: str) -> int:  # pragma: no cover - needs real desktop
             proc_hits.append(hwnd)
         return True
 
-    user32.EnumWindows(proc_t(cb), 0)
+    _u32.EnumWindows(proc_t(cb), 0)
     targets = title_hits or proc_hits
     for hwnd in targets:
-        user32.PostMessageW(hwnd, 0x0010, 0, 0)
+        _u32.PostMessageW(hwnd, 0x0010, 0, 0)
     return len(targets)

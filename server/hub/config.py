@@ -19,10 +19,10 @@ DEFAULT_SETTINGS = {
     "free_listen": False,
     "countdown_seconds": 8,
     "followup_seconds": 15,
-    "silence_seconds": 0.85,
-    "max_utterance_seconds": 15,
-    "vad_min_rms": 450,
-    "ai_timeout_seconds": 30,
+    "silence_seconds": 0.8,
+    "max_utterance_seconds": 12,
+    "vad_min_rms": 650,
+    "ai_timeout_seconds": 25,
     "alarm_max_seconds": 120,
 }
 

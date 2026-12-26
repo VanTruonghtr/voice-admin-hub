@@ -191,6 +191,7 @@ class GeminiProvider:
             ],
             system_instruction=build_system_prompt(ctx),
             tools=tools,
+            generation_config={"thinking_level": "low"},
             store=False,
         )
 
@@ -207,6 +208,7 @@ class GeminiProvider:
                 {"type": "text", "text": prompt},
             ],
             system_instruction="Bạn là trợ lý nhìn màn hình laptop Windows của người dùng. Trả lời cực ngắn gọn, đi thẳng vào vấn đề hoặc cách sửa lỗi bằng tiếng Việt (1-3 câu).",
+            generation_config={"thinking_level": "low"},
             store=False,
         )
 

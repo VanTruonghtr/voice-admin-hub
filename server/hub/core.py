@@ -180,16 +180,26 @@ class Hub:
                 await self.broadcast(self.config_message())
 
     async def _metrics_loop(self) -> None:
+        tick = 0
         while True:
             await asyncio.sleep(self.metrics_poll)
             if not self.clients:
                 continue
-            self.metrics = await asyncio.to_thread(
+            heavy = (tick % 3 == 0)
+            tick += 1
+            m = await asyncio.to_thread(
                 collect_metrics,
                 dry_run=self.dry_run,
                 awake=self.actions.awake,
                 brightness=self.actions.brightness,
+                include_heavy=heavy,
             )
+            if not heavy:
+                # Preserve previous heavy fields so UI pills don't flicker empty
+                for k in ("gpu", "audio_apps", "top_procs"):
+                    if not m.get(k) and self.metrics.get(k):
+                        m[k] = self.metrics[k]
+            self.metrics = m
             await self.broadcast({"t": "metrics", **self.metrics})
 
     # ------------------------------------------------------------ settings update
@@ -632,6 +642,10 @@ class Hub:
     async def handle_utterance(self, pcm: bytes) -> None:
         if self.ai is None:
             return
+        # Drop background noise clips if AI is already busy processing a command
+        if self._proc_lock.locked() and not self.power.active and not self.alarms:
+            log.debug("dropping utterance while AI busy")
+            return
         async with self._proc_lock:
             try:
                 await self._process(pcm)
@@ -644,9 +658,10 @@ class Hub:
         counting = self.power.active
         alarm_on = bool(self.alarms)
         forced_free = time.monotonic() < self.listen_now_until
-        self.listen_now_until = 0.0
         await self.set_status("thinking")
         res: AIResult = await self.ai.process(pcm_to_wav(pcm), self._context(counting, alarm_on, forced_free))  # type: ignore[union-attr]
+        if res.transcript.strip():
+            self.listen_now_until = 0.0
         log.info(
             "heard: %r wake=%s calls=%s answer=%r",
             res.transcript,

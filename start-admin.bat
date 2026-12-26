@@ -10,8 +10,8 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-:: Tu dong mo cong tuong lua LAN (Private) neu chua co - khong can chay tay
-powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-NetFirewallRule -DisplayName 'Voice Admin Hub (Discovery 8766)' -ErrorAction SilentlyContinue)) { & '%~dp0scripts\allow-firewall.ps1' }"
+:: Luon dam bao rule tuong lua LocalSubnet da duoc cap nhat (ho tro ca mang Private va Public noi bo)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\allow-firewall.ps1" >nul
 
 cd /d "%~dp0server"
 if not exist ".venv\Scripts\python.exe" (
