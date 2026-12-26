@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Laptop chạy HTTP/WS thuần trong mạng Wi-Fi nhà (IP LAN thay đổi), nên cho phép cleartext. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

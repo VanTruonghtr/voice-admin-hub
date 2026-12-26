@@ -1,0 +1,769 @@
+"""Windows 11 Admin actions for all 14 approved features. Honors dry-run everywhere."""
+from __future__ import annotations
+
+import ctypes
+import logging
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote_plus, urlparse
+
+from . import audio_win
+from .tiles import resolve_profile
+from .util import fold
+
+log = logging.getLogger("hub.actions")
+
+
+class ActionError(Exception):
+    pass
+
+
+BROWSER_NAMES = {"chrome": "Chrome", "coccoc": "Cốc Cốc"}
+
+VK = {
+    "volume_up": 0xAF,
+    "volume_down": 0xAE,
+    "mute": 0xAD,
+    "next": 0xB0,
+    "prev": 0xB1,
+    "play_pause": 0xB3,
+}
+
+KEY_MAP = {
+    "ctrl": 0x11,
+    "control": 0x11,
+    "alt": 0x12,
+    "shift": 0x10,
+    "win": 0x5B,
+    "meta": 0x5B,
+    "tab": 0x09,
+    "enter": 0x0D,
+    "return": 0x0D,
+    "esc": 0x1B,
+    "escape": 0x1B,
+    "space": 0x20,
+    "backspace": 0x08,
+    "delete": 0x2E,
+    "del": 0x2E,
+    "up": 0x26,
+    "down": 0x28,
+    "left": 0x25,
+    "right": 0x27,
+    "home": 0x24,
+    "end": 0x23,
+    "pgup": 0x21,
+    "pgdn": 0x22,
+    "f1": 0x70,
+    "f2": 0x71,
+    "f3": 0x72,
+    "f4": 0x73,
+    "f5": 0x74,
+    "f6": 0x75,
+    "f7": 0x76,
+    "f8": 0x77,
+    "f9": 0x78,
+    "f10": 0x79,
+    "f11": 0x7A,
+    "f12": 0x7B,
+}
+
+ALLOWED_TOOLS = {
+    "open_app",
+    "open_browser_profile",
+    "open_url",
+    "search_youtube",
+    "search_web",
+    "open_folder",
+    "take_screenshot",
+    "inspect_screen",
+    "press_hotkey",
+    "toggle_always_on_top",
+    "set_app_volume",
+    "cycle_audio_output",
+    "toggle_pc_mic",
+    "media_seek",
+    "restart_explorer",
+    "toggle_awake",
+    "set_brightness",
+    "monitor_off",
+    "system_power",
+    "system_control",
+    "system_status",
+    "close_app",
+}
+
+PROTECTED_PROCESSES = {
+    "explorer",
+    "dwm",
+    "csrss",
+    "winlogon",
+    "lsass",
+    "svchost",
+    "services",
+    "smss",
+    "system",
+    "shellexperiencehost",
+    "startmenuexperiencehost",
+    "searchhost",
+    "textinputhost",
+    "taskmgr",
+    "applicationframehost",
+    "python",
+    "pythonw",
+    "audiodg",
+    "conhost",
+    "runtimebroker",
+    "sihost",
+    "ctfmon",
+    "fontdrvhost",
+    "searchindexer",
+    "msmpeng",
+    "securityhealthservice",
+}
+
+_last_net: tuple[float, int] | None = None
+_gpu_available: bool | None = None
+
+
+def normalize_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url:
+        raise ActionError("Thiếu địa chỉ web")
+    if "://" not in url:
+        url = "https://" + url
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise ActionError("Chỉ mở được địa chỉ http/https")
+    return url
+
+
+def _env(name: str) -> str:
+    return os.environ.get(name, "")
+
+
+def browser_exe_candidates(browser: str) -> list[Path]:
+    la, pf, pf86 = _env("LOCALAPPDATA"), _env("ProgramFiles"), _env("ProgramFiles(x86)")
+    if browser == "chrome":
+        rel = Path("Google") / "Chrome" / "Application" / "chrome.exe"
+        return [Path(b) / rel for b in (pf, pf86, la) if b]
+    if browser == "coccoc":
+        rel = Path("CocCoc") / "Browser" / "Application" / "browser.exe"
+        return [Path(b) / rel for b in (la, pf, pf86) if b]
+    return []
+
+
+def _foreground_info() -> tuple[str, bool]:
+    if sys.platform != "win32":
+        return "", False
+    try:
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return "", False
+        ex_style = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+        topmost = bool(ex_style & 0x0008)  # WS_EX_TOPMOST
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n <= 0:
+            return "", topmost
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        title = buf.value.strip()
+        if " - " in title:
+            parts = [p.strip() for p in title.split(" - ") if p.strip()]
+            if parts:
+                title = parts[-1] if len(parts[-1]) <= 28 else parts[0]
+        return title[:32], topmost
+    except Exception:
+        return "", False
+
+
+def detect_now_playing() -> str:
+    """Detect active media title from visible YouTube/Spotify/VLC/SoundCloud windows."""
+    if sys.platform != "win32":
+        return ""
+    try:
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        found: list[str] = []
+        proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def cb(hwnd, _lp):
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n <= 0 or n > 240:
+                return True
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            t = buf.value.strip()
+            low = t.lower()
+            if " - youtube" in low:
+                clean = t.split(" - YouTube")[0].strip()
+                if clean:
+                    found.append(f"{clean[:42]} · YouTube")
+            elif " - spotify" in low or ("spotify" in low and " - " in t):
+                found.append(t[:46])
+            elif " - vlc media player" in low:
+                clean = t.split(" - VLC")[0].strip()
+                if clean:
+                    found.append(f"{clean[:42]} · VLC")
+            return True
+
+        user32.EnumWindows(proc_t(cb), 0)
+        return found[0] if found else ""
+    except Exception:
+        return ""
+
+
+def _read_gpu_percent() -> int | None:
+    global _gpu_available
+    if _gpu_available is False:
+        return None
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            _gpu_available = True
+            return int(float(res.stdout.strip().splitlines()[0].strip()))
+        _gpu_available = False
+        return None
+    except Exception:
+        _gpu_available = False
+        return None
+
+
+def top_ram_apps(limit: int = 4) -> list[dict]:
+    """Top user apps by RAM usage (MB), grouped by friendly app name."""
+    try:
+        import psutil
+
+        totals: dict[str, int] = {}
+        own = os.getpid()
+        for p in psutil.process_iter(["pid", "name", "memory_info"]):
+            try:
+                if p.info["pid"] == own:
+                    continue
+                raw = (p.info["name"] or "").removesuffix(".exe").removesuffix(".EXE")
+                low = raw.lower()
+                if not low or low in PROTECTED_PROCESSES:
+                    continue
+                mem = p.info["memory_info"]
+                if not mem:
+                    continue
+                mb = mem.rss // (1024 * 1024)
+                if mb < 25:
+                    continue
+                pretty = {
+                    "chrome": "Chrome",
+                    "browser": "Cốc Cốc",
+                    "msedge": "Edge",
+                    "antigravity": "Antigravity",
+                    "code": "VS Code",
+                    "discord": "Discord",
+                    "spotify": "Spotify",
+                    "zalo": "Zalo",
+                }.get(low, raw[:16])
+                totals[pretty] = totals.get(pretty, 0) + mb
+            except Exception:
+                continue
+        ranked = sorted(totals.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+        return [{"name": k, "ram_mb": v} for k, v in ranked]
+    except Exception:
+        return []
+
+
+def collect_metrics(
+    *,
+    dry_run: bool = False,
+    awake: bool = False,
+    brightness: int = 70,
+    include_heavy: bool = True,
+) -> dict:
+    """Hardware & audio telemetry (#22, #5, #6, #7, #8, #16, #23)."""
+    global _last_net
+    active, topmost = _foreground_info()
+    out: dict[str, object] = {
+        "cpu": 0,
+        "ram": 0,
+        "gpu": None,
+        "bat": None,
+        "charging": False,
+        "net_kbps": 0,
+        "disk_free_gb": 0,
+        "active": active,
+        "always_on_top": topmost,
+        "now_playing": detect_now_playing() if not dry_run else "",
+        "awake": awake,
+        "brightness": brightness,
+        "pc_mic_muted": audio_win.get_pc_mic_muted(dry_run),
+        "output_device": audio_win.get_default_output_name(dry_run),
+        "audio_apps": audio_win.list_audio_apps(dry_run) if include_heavy else [],
+        "top_procs": top_ram_apps(4) if (include_heavy and not dry_run) else [],
+    }
+    try:
+        import psutil
+
+        out["cpu"] = int(round(psutil.cpu_percent(interval=None)))
+        out["ram"] = int(round(psutil.virtual_memory().percent))
+        batt = psutil.sensors_battery()
+        if batt is not None:
+            out["bat"] = int(round(batt.percent))
+            out["charging"] = bool(batt.power_plugged)
+        counters = psutil.net_io_counters()
+        now = time.monotonic()
+        total = counters.bytes_recv + counters.bytes_sent
+        if _last_net is not None:
+            dt = max(0.2, now - _last_net[0])
+            out["net_kbps"] = max(0, int((total - _last_net[1]) / 1024 / dt))
+        _last_net = (now, total)
+        disk_root = "C:\\" if sys.platform == "win32" else "/"
+        out["disk_free_gb"] = int(psutil.disk_usage(disk_root).free // (1024**3))
+        if include_heavy and not dry_run:
+            out["gpu"] = _read_gpu_percent()
+    except Exception:
+        pass
+    return out
+
+
+def _vk_for_token(tok: str) -> int:
+    t = tok.strip().lower()
+    if t in KEY_MAP:
+        return KEY_MAP[t]
+    if len(t) == 1 and t.isalnum():
+        return ord(t.upper())
+    raise ActionError(f"Phím không hỗ trợ: {tok}")
+
+
+class Actions:
+    def __init__(self, dry_run: bool, local_app: Path | None = None) -> None:
+        self.dry_run = dry_run
+        self.local_app = local_app
+        self.executed: list[tuple] = []
+        self.brightness = 70
+        self.awake = False
+
+    def _popen(self, argv: list[str]) -> None:
+        self.executed.append(("launch", argv))
+        if self.dry_run:
+            log.info("[dry-run] launch %s", argv)
+            return
+        subprocess.Popen(argv, close_fds=True, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+
+    def _startfile(self, target: str) -> None:
+        self.executed.append(("startfile", target))
+        if self.dry_run:
+            log.info("[dry-run] startfile %s", target)
+            return
+        os.startfile(target)  # type: ignore[attr-defined]
+
+    def _la(self) -> Path:
+        from .tiles import local_appdata
+
+        return local_appdata(self.local_app)
+
+    def _browser_exe(self, browser: str) -> str:
+        for c in browser_exe_candidates(browser):
+            if c.exists():
+                return str(c)
+        if self.dry_run:
+            return {"chrome": "chrome.exe", "coccoc": "browser.exe"}.get(browser, browser)
+        raise ActionError(f"Không tìm thấy trình duyệt {BROWSER_NAMES.get(browser, browser)}")
+
+    def open_browser_profile(self, browser: str, profile: str | None, url: str | None = None) -> str:
+        browser = fold(browser or "chrome").replace(" ", "")
+        browser = {"cocc": "coccoc", "coccoc": "coccoc", "chrome": "chrome", "googlechrome": "chrome"}.get(browser, browser)
+        if browser not in BROWSER_NAMES:
+            raise ActionError(f"Trình duyệt không hỗ trợ: {browser}")
+        exe = self._browser_exe(browser)
+        argv = [exe]
+        parts = [BROWSER_NAMES[browser]]
+        if profile:
+            pdir, pname = resolve_profile(browser, profile, self._la())
+            argv.append(f"--profile-directory={pdir}")
+            parts.append(pname)
+        if url:
+            url = normalize_url(url)
+            argv.append(url)
+            parts.append(urlparse(url).netloc.removeprefix("www."))
+        self._popen(argv)
+        return " · ".join(parts)
+
+    def open_url(self, url: str, browser: str | None = None, profile: str | None = None) -> str:
+        url = normalize_url(url)
+        if browser:
+            return self.open_browser_profile(browser, profile, url)
+        self._startfile(url)
+        return "Mở " + urlparse(url).netloc.removeprefix("www.")
+
+    def search_youtube(self, query: str, browser: str | None = None, profile: str | None = None) -> str:
+        q = (query or "").strip()
+        if not q:
+            return self.open_url("https://www.youtube.com", browser, profile)
+        url = f"https://www.youtube.com/results?search_query={quote_plus(q)}"
+        self.open_url(url, browser, profile)
+        return f"YouTube: {q}"
+
+    def search_web(self, query: str, browser: str | None = None, profile: str | None = None) -> str:
+        q = (query or "").strip()
+        if not q:
+            raise ActionError("Thiếu nội dung cần tìm")
+        url = f"https://www.google.com/search?q={quote_plus(q)}"
+        self.open_url(url, browser, profile)
+        return f"Tìm Google: {q}"
+
+    def open_folder(self, target: str) -> str:
+        home = Path.home()
+        key = fold(target or "").strip()
+        mapping = {
+            "desktop": ("Desktop", home / "Desktop"),
+            "man hinh chinh": ("Desktop", home / "Desktop"),
+            "downloads": ("Downloads", home / "Downloads"),
+            "tai xuong": ("Downloads", home / "Downloads"),
+            "documents": ("Documents", home / "Documents"),
+            "tai lieu": ("Documents", home / "Documents"),
+            "pictures": ("Pictures", home / "Pictures"),
+            "hinh anh": ("Pictures", home / "Pictures"),
+            "screenshots": ("Ảnh chụp", home / "Pictures" / "Screenshots"),
+            "anh chup": ("Ảnh chụp", home / "Pictures" / "Screenshots"),
+            "scratch": ("Scratch", home / ".gemini" / "antigravity" / "scratch"),
+        }
+        entry = mapping.get(key)
+        if not entry:
+            p = Path(target)
+            if not p.exists():
+                raise ActionError(f"Không thấy thư mục {target}")
+            label, folder = p.name or str(p), p
+        else:
+            label, folder = entry
+            if not self.dry_run:
+                folder.mkdir(parents=True, exist_ok=True)
+        self._startfile(str(folder))
+        return f"Thư mục {label}"
+
+    # --- #21 Screenshot (save + copy to clipboard) & #24 AI vision capture ---
+    def take_screenshot(self, copy_clipboard: bool = True) -> str:
+        out_dir = Path.home() / "Pictures" / "Screenshots"
+        name = f"screenshot_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+        out_path = out_dir / name
+        self.executed.append(("screenshot", str(out_path), copy_clipboard))
+        if self.dry_run:
+            log.info("[dry-run] screenshot -> %s", out_path)
+            return "Đã chụp màn hình và copy vào clipboard"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        escaped = str(out_path).replace("'", "''")
+        clip_cmd = "[System.Windows.Forms.Clipboard]::SetImage($bmp); " if copy_clipboard else ""
+        ps = (
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+            "$b=[System.Windows.Forms.SystemInformation]::VirtualScreen; "
+            "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; "
+            "$g=[System.Drawing.Graphics]::FromImage($bmp); "
+            "$g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); "
+            f"$bmp.Save('{escaped}',[System.Drawing.Imaging.ImageFormat]::Png); "
+            f"{clip_cmd}"
+            "$g.Dispose(); $bmp.Dispose()"
+        )
+        res = subprocess.run(["powershell", "-STA", "-NoProfile", "-Command", ps], capture_output=True, timeout=10, check=False)
+        if res.returncode != 0 or not out_path.exists():
+            raise ActionError("Không chụp được màn hình")
+        return "Đã chụp màn hình & copy vào clipboard" if copy_clipboard else f"Đã lưu ảnh {name}"
+
+    def capture_screen_png_bytes(self) -> bytes:
+        """Capture current primary screen as compressed PNG bytes for Gemini Vision (#24)."""
+        self.executed.append(("capture_vision",))
+        if self.dry_run or sys.platform != "win32":
+            # Minimal valid 1x1 PNG for dry-run tests
+            return (
+                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+                b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+            )
+        tmp = Path(tempfile.gettempdir()) / f"vah_vision_{os.getpid()}.png"
+        escaped = str(tmp).replace("'", "''")
+        ps = (
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+            "$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "
+            "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; "
+            "$g=[System.Drawing.Graphics]::FromImage($bmp); "
+            "$g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); "
+            f"$bmp.Save('{escaped}',[System.Drawing.Imaging.ImageFormat]::Png); "
+            "$g.Dispose(); $bmp.Dispose()"
+        )
+        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=10, check=False)
+        if res.returncode != 0 or not tmp.exists():
+            raise ActionError("Không chụp được màn hình cho AI")
+        try:
+            return tmp.read_bytes()
+        finally:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    # --- #1, #2, #3 Window & Hotkey controls ------------------------
+    def press_hotkey(self, keys: str) -> str:
+        parts = [p.strip() for p in (keys or "").replace(" ", "+").split("+") if p.strip()]
+        if not parts or len(parts) > 4:
+            raise ActionError(f"Tổ hợp phím không hợp lệ: {keys}")
+        vks = [_vk_for_token(p) for p in parts]
+        self.executed.append(("hotkey", "+".join(parts)))
+        if self.dry_run:
+            log.info("[dry-run] hotkey %s", "+".join(parts))
+            return f"Phím tắt {'+'.join(p.upper() for p in parts)}"
+        if sys.platform == "win32":
+            user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+            for vk in vks:
+                user32.keybd_event(vk, 0, 0, 0)
+            time.sleep(0.03)
+            for vk in reversed(vks):
+                user32.keybd_event(vk, 0, 2, 0)
+        return f"Phím tắt {'+'.join(p.upper() for p in parts)}"
+
+    def toggle_always_on_top(self) -> tuple[bool, str]:
+        """Toggle Always-on-Top for currently focused window (#2)."""
+        self.executed.append(("always_on_top",))
+        if self.dry_run or sys.platform != "win32":
+            return True, "Đã bật ghim cửa sổ nổi"
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            raise ActionError("Không có cửa sổ đang chọn")
+        ex_style = user32.GetWindowLongW(hwnd, -20)
+        is_top = bool(ex_style & 0x0008)
+        # HWND_TOPMOST = -1, HWND_NOTOPMOST = -2; SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW = 0x0043
+        target = -2 if is_top else -1
+        user32.SetWindowPos(hwnd, target, 0, 0, 0, 0, 0x0001 | 0x0002)
+        title, _ = _foreground_info()
+        now_top = not is_top
+        name = title or "cửa sổ hiện tại"
+        return now_top, (f"Đã ghim {name} nổi trên cùng" if now_top else f"Đã bỏ ghim {name}")
+
+    # --- #5, #6, #7, #8 Audio & Media -------------------------------
+    def set_app_volume(self, name: str, delta: int | None = None, level: int | None = None, toggle_mute: bool = False) -> str:
+        self.executed.append(("app_volume", name, delta, level, toggle_mute))
+        return audio_win.set_app_volume(name, delta=delta, level=level, toggle_mute=toggle_mute, dry_run=self.dry_run)
+
+    def cycle_audio_output(self) -> str:
+        self.executed.append(("cycle_audio_output",))
+        return audio_win.cycle_output_device(self.dry_run)
+
+    def toggle_pc_mic(self, mute: bool | None = None) -> tuple[bool, str]:
+        self.executed.append(("toggle_pc_mic", mute))
+        return audio_win.toggle_pc_mic_mute(mute, self.dry_run)
+
+    def media_seek(self, seconds: int) -> str:
+        self.executed.append(("media_seek", seconds))
+        steps = max(1, min(6, abs(int(seconds)) // 5 or 1))
+        vk = KEY_MAP["right"] if int(seconds) >= 0 else KEY_MAP["left"]
+        self._key(vk, steps)
+        return f"Tua {'tiến' if int(seconds) >= 0 else 'lùi'} {abs(int(seconds))} giây"
+
+    # --- #13, #16, #17 Admin System Tools ---------------------------
+    def restart_explorer(self) -> str:
+        self.executed.append(("restart_explorer",))
+        if self.dry_run or sys.platform != "win32":
+            return "Đã khởi động lại Explorer"
+        subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], capture_output=True, check=False)
+        time.sleep(0.4)
+        subprocess.Popen(["explorer.exe"], close_fds=True)
+        return "Đã khởi động lại thanh Taskbar & Explorer"
+
+    def toggle_awake(self, on: bool | None = None) -> tuple[bool, str]:
+        nxt = (not self.awake) if on is None else bool(on)
+        self.awake = nxt
+        self.executed.append(("awake", nxt))
+        if not self.dry_run and sys.platform == "win32":
+            # ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001, ES_DISPLAY_REQUIRED = 0x00000002
+            flags = 0x80000003 if nxt else 0x80000000
+            ctypes.windll.kernel32.SetThreadExecutionState(flags)  # type: ignore[attr-defined]
+        return nxt, ("Đã bật Giữ máy thức (không tắt màn hình)" if nxt else "Đã tắt Giữ máy thức")
+
+    def set_brightness(self, level: int | None = None, delta: int | None = None) -> str:
+        if level is not None:
+            target = max(5, min(100, int(level)))
+        elif delta is not None:
+            target = max(5, min(100, self.brightness + int(delta)))
+        else:
+            raise ActionError("Thiếu mức độ sáng")
+        self.brightness = target
+        self.executed.append(("brightness", target))
+        if self.dry_run or sys.platform != "win32":
+            return f"Độ sáng {target}%"
+        ps = (
+            "$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue; "
+            f"if ($m) {{ $m | Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{{Timeout=1; Brightness={target}}} | Out-Null }}"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=6, check=False)
+        return f"Độ sáng màn hình {target}%"
+
+    def monitor_off(self) -> str:
+        self.executed.append(("monitor_off",))
+        if self.dry_run or sys.platform != "win32":
+            return "Đã tắt màn hình laptop"
+        ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)  # type: ignore[attr-defined]
+        return "Đã tắt màn hình laptop"
+
+    def open_admin_tool(self, tool: str) -> str:
+        t = (tool or "").lower()
+        self.executed.append(("admin_tool", t))
+        if t == "terminal":
+            if not self.dry_run:
+                try:
+                    self._popen(["wt.exe"])
+                except Exception:
+                    self._popen(["powershell.exe"])
+            return "Terminal Admin"
+        if t == "taskmgr":
+            if not self.dry_run:
+                self._popen(["taskmgr.exe"])
+            return "Task Manager"
+        raise ActionError(f"Công cụ không hỗ trợ: {tool}")
+
+    # --- tiles ------------------------------------------------------
+    def run_tile(self, tile: dict) -> str:
+        kind = tile.get("kind")
+        if kind == "browser":
+            return self.open_browser_profile(tile.get("browser", "chrome"), tile.get("profile"), tile.get("url"))
+        if kind == "url":
+            return self.open_url(tile.get("url", ""), tile.get("browser"), tile.get("profile"))
+        if kind == "exe":
+            path = tile.get("path", "")
+            if not self.dry_run and not Path(path).exists():
+                raise ActionError(f"Không tìm thấy {tile['label']}")
+            self._popen([path, *map(str, tile.get("args", []))])
+            return tile["label"]
+        if kind == "lnk":
+            path = tile.get("path", "")
+            if not self.dry_run and not Path(path).exists():
+                raise ActionError(f"Không tìm thấy {tile['label']}")
+            self._startfile(path)
+            return tile["label"]
+        if kind == "folder":
+            return self.open_folder(tile.get("path", "downloads"))
+        if kind == "hotkey":
+            return self.press_hotkey(tile.get("keys", ""))
+        if kind == "cmd":
+            cmd = tile.get("command", "").strip()
+            if not cmd:
+                raise ActionError(f"Thiếu lệnh cho {tile['label']}")
+            self._popen(["powershell", "-NoProfile", "-Command", cmd])
+            return tile["label"]
+        raise ActionError(f"Loại mục không hỗ trợ: {kind}")
+
+    def _key(self, vk: int, times: int = 1) -> None:
+        self.executed.append(("key", vk, times))
+        if self.dry_run:
+            log.info("[dry-run] key 0x%X x%d", vk, times)
+            return
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        for _ in range(times):
+            user32.keybd_event(vk, 0, 0, 0)
+            user32.keybd_event(vk, 0, 2, 0)
+
+    def system_control(self, action: str, value: int | float | None = None) -> str:
+        if action == "volume_set":
+            try:
+                v = max(0, min(100, int(value if value is not None else 50)))
+            except (TypeError, ValueError):
+                raise ActionError("Giá trị âm lượng không hợp lệ")
+            self._key(VK["volume_down"], 50)
+            self._key(VK["volume_up"], round(v / 2))
+            return f"Âm lượng {v}%"
+        if action not in VK:
+            raise ActionError(f"Lệnh hệ thống không hỗ trợ: {action}")
+        steps = 1
+        if action in ("volume_up", "volume_down") and value:
+            try:
+                steps = max(1, min(50, round(int(value) / 2)))
+            except (TypeError, ValueError):
+                steps = 4
+        elif action in ("volume_up", "volume_down"):
+            steps = 4
+        self._key(VK[action], steps)
+        return {
+            "volume_up": "Tăng âm lượng",
+            "volume_down": "Giảm âm lượng",
+            "mute": "Bật/tắt tiếng",
+            "play_pause": "Phát/tạm dừng",
+            "next": "Bài tiếp theo",
+            "prev": "Bài trước",
+        }[action]
+
+    def close_app(self, name: str) -> str:
+        name = (name or "").strip()
+        if len(name) < 2:
+            raise ActionError("Thiếu tên ứng dụng")
+        needle = fold(name)
+        if needle in PROTECTED_PROCESSES:
+            raise ActionError(f"Không đóng tiến trình hệ thống {name}")
+        self.executed.append(("close", name))
+        if self.dry_run:
+            log.info("[dry-run] close %s", name)
+            return f"Đóng {name}"
+        if sys.platform != "win32":
+            raise ActionError("Chỉ hỗ trợ Windows")
+        n = _close_windows(needle)
+        if not n:
+            raise ActionError(f"Không thấy cửa sổ {name}")
+        return f"Đã gửi lệnh đóng {name} ({n} cửa sổ)"
+
+
+def _close_windows(needle: str) -> int:  # pragma: no cover - needs real desktop
+    from ctypes import wintypes
+
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32  # type: ignore[attr-defined]
+    own = os.getpid()
+    proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def exe_stem(pid: int) -> str:
+        h = kernel32.OpenProcess(0x1000, False, pid)
+        if not h:
+            return ""
+        try:
+            buf = ctypes.create_unicode_buffer(520)
+            size = wintypes.DWORD(520)
+            if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                return Path(buf.value).stem
+            return ""
+        finally:
+            kernel32.CloseHandle(h)
+
+    title_hits: list[int] = []
+    proc_hits: list[int] = []
+
+    def cb(hwnd, _lp):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n == 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == own:
+            return True
+        stem = fold(exe_stem(pid.value))
+        if stem in PROTECTED_PROCESSES:
+            return True
+        if needle in fold(buf.value):
+            title_hits.append(hwnd)
+        elif needle in stem:
+            proc_hits.append(hwnd)
+        return True
+
+    user32.EnumWindows(proc_t(cb), 0)
+    targets = title_hits or proc_hits
+    for hwnd in targets:
+        user32.PostMessageW(hwnd, 0x0010, 0, 0)
+    return len(targets)

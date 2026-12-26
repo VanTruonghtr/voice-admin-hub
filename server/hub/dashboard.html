@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Admin Hub</title>
+<style>
+:root{
+  --bg:#0B0B0C; --s1:#121214; --s2:#18181B; --s3:#212125;
+  --line:rgba(238,243,239,.09);
+  --t1:#EEF3EF; --t2:#A2A9A5; --t3:#6C736F;
+  --accent:#52E08F; --accent-ink:#03140A;
+  --danger:#E5604F;
+  --r-ctl:10px; --r-card:14px;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--t1);font-size:14px;line-height:1.5;min-height:100vh}
+.mono,.num{font-family:'Cascadia Mono','JetBrains Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 64px;display:grid;gap:20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-size:18px;font-weight:500}
+.brand span{color:var(--t3);font-size:13px}
+.stats{display:flex;gap:16px;align-items:center;color:var(--t2);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--t3);margin-right:6px}
+.dot.on{background:var(--accent)}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-card);padding:20px;display:grid;gap:16px}
+.card h2{font-size:15px;font-weight:500}
+.muted{color:var(--t3);font-size:12px}
+.kv{display:grid;grid-template-columns:140px 1fr;row-gap:10px;color:var(--t2);font-size:13px}
+.kv b{font-weight:400;color:var(--t1)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select{background:var(--s2);color:var(--t1);border:1px solid var(--line);border-radius:var(--r-ctl);padding:8px 12px;font:inherit;font-size:13px;min-height:38px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{min-height:38px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--s2);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;transition:background-color .15s}
+button:hover{background:var(--s3)}
+button.primary{background:var(--t1);color:#111;border-color:transparent;font-weight:500}
+button.danger{border-color:rgba(229,96,79,.45);color:#F0A79C}
+.tile-list{display:grid;gap:8px}
+.tile-item{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 12px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r-ctl)}
+.tile-item .meta{color:var(--t3);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 0;border-top:1px solid var(--line);font-weight:400}
+th{border-top:0;color:var(--t3);font-size:12px}
+.ok{color:var(--accent)} .err{color:#F0A79C}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--s2);border:1px solid var(--line);padding:10px 14px;border-radius:var(--r-ctl);font-size:13px;display:none}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 96 96" aria-hidden="true">
+        <path d="M33.5 21.2A33 33 0 1 0 62.5 21.2" fill="none" stroke="#EEF3EF" stroke-width="7" stroke-linecap="round"/>
+        <g stroke="#52E08F" stroke-width="7" stroke-linecap="round"><path d="M36 42v12"/><path d="M48 28v40"/><path d="M60 38v20"/></g>
+      </svg>
+      <div>
+        <h1>Voice Admin Hub</h1>
+        <span id="host-meta">Đang tải...</span>
+      </div>
+    </div>
+    <div class="stats num" id="metrics">CPU --% · RAM --%</div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Kết nối và giọng nói</h2>
+      <div class="kv" id="conn-kv"></div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="direct-cb" style="min-height:auto"> Kết nối trực tiếp không cần PIN
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="free-cb" style="min-height:auto"> Nghe tự do (không cần từ khóa)
+        </label>
+      </div>
+      <div class="row">
+        <input id="wake-in" placeholder="Từ khóa, ngăn bằng dấu phẩy" style="flex:1;min-width:200px">
+        <input id="cd-in" type="number" min="3" max="30" style="width:88px" title="Giây đếm ngược tắt máy">
+        <button class="primary" id="save-set">Lưu cài đặt</button>
+      </div>
+      <div class="muted">Chỉ máy tính này (127.0.0.1) mở được trang quản trị. Điện thoại tự tìm laptop qua Wi-Fi và đồng bộ tức thì.</div>
+    </section>
+
+    <section class="card">
+      <h2>Thêm nút nhanh mới</h2>
+      <div class="row">
+        <input id="t-label" placeholder="Tên hiển thị (vd: VS Code)" style="flex:1">
+        <select id="t-kind">
+          <option value="url">Trang web (URL)</option>
+          <option value="exe">Ứng dụng (.exe)</option>
+          <option value="folder">Thư mục</option>
+          <option value="cmd">Lệnh PowerShell Admin</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="t-val" placeholder="URL / Đường dẫn .exe / Thư mục / Lệnh" style="flex:1">
+        <select id="t-icon">
+          <option value="app">App</option><option value="globe">Web</option><option value="code">Code</option>
+          <option value="play">Video</option><option value="chat">Chat</option><option value="folder">Thư mục</option>
+          <option value="music">Nhạc</option><option value="layers">Macro</option>
+        </select>
+        <button class="primary" id="add-tile">Thêm</button>
+      </div>
+      <div class="tile-list" id="tile-list"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Nhật ký gần đây</h2>
+    <table>
+      <thead><tr><th style="width:90px">Giờ</th><th style="width:76px">Nguồn</th><th>Yêu cầu</th><th>Kết quả</th></tr></thead>
+      <tbody id="hist-body"></tbody>
+    </table>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let state = null;
+const $ = id => document.getElementById(id);
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',2200); }
+async function load(init=false){
+  const r = await fetch('/api/status'); state = await r.json();
+  $('host-meta').textContent = `${state.host} · ${state.ips.join(', ')}:${state.port}`;
+  const m = state.metrics || {};
+  const bat = m.bat != null ? ` · Pin ${m.bat}%${m.charging?' (sạc)':''}` : '';
+  $('metrics').textContent = `CPU ${m.cpu ?? '--'}% · RAM ${m.ram ?? '--'}%${bat}`;
+  const devTxt = state.devices.length ? state.devices.map(d=>d.device).join(', ') : 'Chưa có điện thoại kết nối';
+  $('conn-kv').innerHTML = `
+    <span>Điện thoại</span><b><span class="dot ${state.devices.length?'on':''}"></span>${devTxt}</b>
+    <span>AI Gemini</span><b><span class="dot ${state.ai?'on':''}"></span>${state.ai ? state.settings.model : 'Thiếu GEMINI_API_KEY'}</b>
+    <span>Địa chỉ LAN</span><b class="mono">${state.ips[0]}:${state.port}</b>
+    <span>PIN dự phòng</span><b class="mono">${state.pin}</b>`;
+  if(init){
+    $('direct-cb').checked = !!state.settings.direct_connect;
+    $('free-cb').checked = !!state.settings.free_listen;
+    $('wake-in').value = (state.settings.wake||[]).join(', ');
+    $('cd-in').value = state.settings.countdown_seconds ?? 8;
+  }
+  const appTiles = (state.tiles||[]).filter(t => t.group !== 'power' && t.kind !== 'power');
+  $('tile-list').innerHTML = appTiles.map(t => `
+    <div class="tile-item">
+      <div><div>${t.label}</div><div class="meta mono">${t.kind} · ${t.url||t.path||t.browser||(t.steps||[]).join('+')||t.command||''}</div></div>
+      <button class="danger" onclick="delTile('${t.id}')">Xóa</button>
+    </div>`).join('');
+  $('hist-body').innerHTML = (state.history||[]).map(h => `
+    <tr><td class="num">${h.at}</td><td>${h.source}</td><td>${h.text}</td><td class="${h.ok?'ok':'err'}">${h.result}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có lệnh nào</td></tr>';
+}
+$('save-set').onclick = async () => {
+  const wake = $('wake-in').value.split(',').map(s=>s.trim()).filter(Boolean);
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    direct_connect: $('direct-cb').checked,
+    free_listen: $('free-cb').checked,
+    wake: wake.length ? wake : ['trợ lý','jarvis'],
+    countdown_seconds: Number($('cd-in').value)||8,
+  })});
+  toast('Đã lưu và đồng bộ sang điện thoại'); load();
+};
+$('add-tile').onclick = async () => {
+  const label = $('t-label').value.trim(), kind = $('t-kind').value, val = $('t-val').value.trim(), icon = $('t-icon').value;
+  if(!label || !val){ toast('Nhập đủ tên và đường dẫn'); return; }
+  const id = 'custom-' + Date.now().toString(36);
+  const tile = {id, label, icon, group:'app', kind};
+  if(kind==='url') tile.url = val;
+  else if(kind==='exe' || kind==='folder') tile.path = val;
+  else if(kind==='cmd') tile.command = val;
+  const tiles = [...state.tiles.filter(t=>t.group!=='power'), tile, ...state.tiles.filter(t=>t.group==='power')];
+  await fetch('/api/tiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tiles})});
+  $('t-label').value=''; $('t-val').value='';
+  toast('Đã thêm nút mới'); load();
+};
+async function delTile(id){
+  const tiles = state.tiles.filter(t=>t.id!==id);
+  await fetch('/api/tiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tiles})});
+  toast('Đã xóa nút'); load();
+}
+load(true); setInterval(()=>load(false), 3000);
+</script>
+</body>
+</html>

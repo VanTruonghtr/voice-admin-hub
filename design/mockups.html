@@ -1,0 +1,422 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Admin Hub — Logo & giao diện</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#000; --s1:#0F0F10; --s2:#171718; --s3:#1F1F21;
+  --line:rgba(238,243,239,.09);
+  --t1:#EEF3EF; --t2:#A2A9A5; --t3:#6C736F;
+  --accent:#52E08F; --accent-ink:#03140A;
+  --danger:#E5604F; --ok:#52E08F;
+  --r-ctl:12px; --r-card:16px; --r-panel:20px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  font-family:'Be Vietnam Pro','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#121213;color:var(--t1);font-size:14px;line-height:1.5;padding:48px 32px 96px}
+h1,h2{font-weight:500}
+.page{max-width:1440px;margin:0 auto}
+.mono,.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sec{margin-top:64px}
+.sec>h2{font-size:20px;margin-bottom:4px}
+.sec>p{color:var(--t2);margin-bottom:24px;max-width:70ch}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---- logo board ---- */
+.logos{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px}
+.tile{background:#000;border:1px solid var(--line);border-radius:var(--r-panel);display:grid;place-items:center;padding:40px;min-height:220px}
+.tile.light{background:#EEF3EF}
+.tile small{display:block;color:var(--t3);margin-top:16px;text-align:center}
+.lockup{display:flex;align-items:center;gap:20px}
+.lockup .word b{display:block;font-weight:500;font-size:34px;letter-spacing:-.4px;line-height:1.1}
+.lockup .word span{color:var(--t3);font-size:18px}
+.sizes{display:flex;align-items:flex-end;gap:24px}
+
+/* ---- phone ---- */
+.phones{display:flex;flex-wrap:wrap;gap:32px}
+.pw{width:640px}
+.pw>figcaption{color:var(--t2);margin-top:12px;font-size:13px}
+.phone{width:640px;height:300px;border-radius:28px;background:var(--bg);border:1px solid var(--line);position:relative;overflow:hidden}
+/* vệt sọc minh hoạ */
+.phone::before{content:"";position:absolute;left:34px;top:0;bottom:0;width:3px;background:repeating-linear-gradient(0deg,#3a1a55 0 6px,#00000000 6px 14px);opacity:.55}
+.safe{position:absolute;inset:20px 24px 20px 60px;display:grid;grid-template-columns:1fr 292px;column-gap:24px}
+.vcol{display:flex;flex-direction:column;min-width:0}
+.qcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.qlab{color:var(--t3);font-size:12px;height:20px;display:flex;align-items:center;justify-content:space-between}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile2{min-height:56px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--s2);color:var(--t1);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.tile2:hover{background:var(--s3)}.tile2:active{transform:scale(.98)}
+.tile2[disabled]{opacity:.35;cursor:not-allowed}
+.pwr{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+.pwr .btn{min-height:56px;padding:0 4px;font-size:12px;flex-direction:column;gap:4px;white-space:nowrap}
+.pwr .btn.warn{border-color:rgba(229,96,79,.45);color:#F0A79C}
+.voicebar{display:flex;gap:8px;margin-top:auto}
+
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--t3);font-size:12px}
+.top .clock{font-size:15px;color:var(--t2)}
+.state{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--t3)}
+.dot.live{background:var(--accent)}
+.dot.ok{background:var(--ok)}
+.dot.bad{background:var(--danger)}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:0}
+.said{font-size:20px;line-height:1.3;font-weight:400;color:var(--t1)}
+.said.dim{color:var(--t3)}
+.sub{color:var(--t2);font-size:14px}
+.wave{display:flex;align-items:center;gap:4px;height:48px}
+.wave i{display:block;width:4px;border-radius:2px;background:var(--accent);height:var(--h);transform-origin:center;animation:lvl 1.1s var(--ease) infinite alternate;animation-delay:var(--d)}
+@keyframes lvl{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.wave i{animation:none}}
+.bar{display:flex;gap:8px}
+.btn{min-height:48px;padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--s2);color:var(--t1);font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover{background:var(--s3)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--t1);color:#111;border-color:transparent}
+.btn.danger{background:var(--danger);color:#1c0905;border-color:transparent;font-weight:500}
+.btn.grow{flex:1}
+.idle{opacity:.55}
+.big{font-size:64px;font-weight:400;letter-spacing:-1px;line-height:1}
+.track{height:4px;border-radius:2px;background:var(--s3);overflow:hidden}
+.track i{display:block;height:100%;width:62%;background:var(--danger)}
+.chip{display:inline-flex;align-items:center;gap:8px;color:var(--t2);font-size:13px}
+.lockrow{display:flex;gap:8px;align-items:center;color:var(--t2);font-size:13px}
+
+/* ---- laptop settings ---- */
+.win{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden}
+.win .tb{height:40px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--t3);font-size:12px}
+.win .tb .mono{margin-left:8px}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:640px}
+.side{background:#0B0B0C;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:8px;height:40px;margin-bottom:24px;font-weight:500;font-size:15px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav .lab{color:var(--t3);font-size:12px;margin:24px 0 8px 8px}
+.nav a{height:36px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:10px;color:var(--t2);text-decoration:none;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.nav a:hover{background:var(--s2);color:var(--t1)}
+.nav a.on{background:var(--s2);color:var(--t1);box-shadow:inset 0 0 0 1px var(--line)}
+.side .foot{margin-top:auto;padding:8px;color:var(--t3);font-size:12px;display:flex;gap:8px;align-items:center}
+.main{padding:32px;display:grid;gap:24px;align-content:start}
+.head{display:flex;justify-content:space-between;align-items:center}
+.head h2{font-size:22px}
+.head .s{color:var(--t2);font-size:13px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.card{background:var(--s2);border:1px solid var(--line);border-radius:var(--r-card);padding:20px}
+.card h3{font-weight:500;font-size:15px;margin-bottom:16px}
+.kv{display:grid;grid-template-columns:140px 1fr;row-gap:12px;color:var(--t2)}
+.kv b{font-weight:400;color:var(--t1)}
+.qr{display:grid;place-items:center;gap:12px;text-align:center}
+.qr .box{width:148px;height:148px;border-radius:12px;background:#EEF3EF;padding:10px}
+.qr .pin{font-size:28px;letter-spacing:6px}
+.log{width:100%;border-collapse:collapse}
+.log td,.log th{text-align:left;padding:10px 0;border-top:1px solid var(--line);font-weight:400}
+.log th{color:var(--t3);border-top:0;font-size:12px}
+.log td:last-child,.log th:last-child{text-align:right}
+.key{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font-size:12px;color:var(--t2)}
+.hint{color:var(--t3);font-size:12px}
+
+/* ---- tokens ---- */
+.tok{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.sw{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;color:var(--t2);min-height:88px;display:flex;align-items:flex-end}
+@media (max-width:1000px){.pw,.phone{width:100%}.logos,.grid,.app{grid-template-columns:1fr}.tok{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="app" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="mark" viewBox="0 0 96 96"><path d="M33.5 21.2A33 33 0 1 0 62.5 21.2" fill="none" stroke="#EEF3EF" stroke-width="7" stroke-linecap="round"/><g stroke="#52E08F" stroke-width="7" stroke-linecap="round"><path d="M36 42v12"/><path d="M48 28v40"/><path d="M60 38v20"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <h1 style="font-size:28px">Voice Admin Hub</h1>
+  <p style="color:var(--t2);margin-top:4px">Logo, màu sắc và giao diện K50 Pro + trang cài đặt laptop — bản thiết kế v1</p>
+
+  <!-- DIRECTION -->
+  <section class="sec">
+    <h2>Hướng thiết kế</h2>
+    <p>Trạm giọng nói cạnh laptop, bật cả ngày trên màn OLED. Giao diện phải yên tĩnh, đọc được từ xa và không sáng chói. Chỉ có đúng một điểm sáng: vạch sóng giọng khi máy đang nghe bạn.</p>
+    <div class="card" style="display:grid;grid-template-columns:repeat(5,1fr);gap:24px">
+      <div><div class="hint">Sản phẩm</div>Máy phụ nghe giọng nói và điều khiển laptop Windows bằng quyền Admin</div>
+      <div><div class="hint">Tính cách</div>Tĩnh, chính xác, sắc nét</div>
+      <div><div class="hint">Thế giới</div>Bàn làm việc ban đêm, đồng hồ đo, đèn báo xanh trên bảng điều khiển</div>
+      <div><div class="hint">Điểm sáng</div>Vạch sóng giọng nói khi đang nghe</div>
+      <div><div class="hint">Dấu riêng</div>Vòng hở + 3 vạch: nút nguồn đang nghe</div>
+    </div>
+  </section>
+
+  <!-- LOGO -->
+  <section class="sec">
+    <h2>Logo</h2>
+    <p>Vòng hở phía trên là biểu tượng nguồn (tắt máy, khởi động lại, quyền Admin). Ba vạch bên trong là giọng nói. Vòng màu trắng, vạch màu xanh lá neon nhẹ. Không gradient, không phát sáng, không ô vuông bo góc.</p>
+    <div class="logos">
+      <div class="tile">
+        <div>
+          <div class="lockup">
+            <svg width="88" height="88" viewBox="0 0 96 96"><use href="#mark"/></svg>
+            <div class="word"><b>Voice Admin</b><span>Hub</span></div>
+          </div>
+          <small>Bản ngang trên nền đen</small>
+        </div>
+      </div>
+      <div class="tile light">
+        <div>
+          <svg width="96" height="96" viewBox="0 0 96 96" style="display:block;margin:auto">
+            <path d="M33.5 21.2A33 33 0 1 0 62.5 21.2" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round"/>
+            <g stroke="#12874A" stroke-width="7" stroke-linecap="round"><path d="M36 42v12"/><path d="M48 28v40"/><path d="M60 38v20"/></g>
+          </svg>
+          <small style="color:#6C736F">Bản nền sáng (xanh lá đậm hơn để đạt tương phản)</small>
+        </div>
+      </div>
+      <div class="tile">
+        <div>
+          <div class="sizes">
+            <svg width="64" height="64" viewBox="0 0 96 96"><use href="#mark"/></svg>
+            <svg width="32" height="32" viewBox="0 0 96 96"><use href="#mark"/></svg>
+            <svg width="20" height="20" viewBox="0 0 96 96"><use href="#mark"/></svg>
+            <svg width="16" height="16" viewBox="0 0 96 96"><use href="#mark"/></svg>
+          </div>
+          <small>64 · 32 · 20 · 16 px</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PHONE -->
+  <section class="sec">
+    <h2>Màn hình Xiaomi K50 Pro (ngang)</h2>
+    <p>Giao diện ngang. Bên trái là giọng nói và kết quả, bên phải là các nút nhanh: 6 ứng dụng hay dùng và 3 nút nguồn. Nút nguồn luôn có đếm ngược 8 giây trước khi chạy. Danh sách nút do bạn tự chọn trên trang cài đặt laptop. Vệt tím mờ bên trái mô phỏng sọc màn.</p>
+    <div class="phones" style="flex-direction:column">
+
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot live"></span>Đang nghe</span><span class="clock num">23:05</span></div>
+          <div class="center"><div class="wave" aria-hidden="true"><i style="--h:12px;--d:-0.1s"></i><i style="--h:24px;--d:-0.5s"></i><i style="--h:40px;--d:-0.3s"></i><i style="--h:32px;--d:-0.8s"></i><i style="--h:46px;--d:-0.2s"></i><i style="--h:28px;--d:-0.6s"></i><i style="--h:38px;--d:-0.4s"></i><i style="--h:18px;--d:-0.9s"></i><i style="--h:30px;--d:-0.7s"></i><i style="--h:14px;--d:-0.15s"></i></div><div class="said">Mở Chrome profile Johnny vào YouTube rồi mở luôn Antigravity</div></div>
+          <div class="voicebar"><button class="btn grow"><svg class="i"><use href="#mic"/></svg>Tắt mic</button><button class="btn" aria-label="Chỉnh vùng né sọc"><svg class="i"><use href="#sliders"/></svg></button></div>
+        </div>
+        <div class="qcol">
+          <div class="qlab"><span>Ứng dụng</span><span>Chạm để mở</span></div>
+          <div class="tiles">
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Johnny</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Văn Trường</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Cốc Cốc</span></button>
+          <button class="tile2"><svg class="i"><use href="#code"/></svg><span style="text-align:center;line-height:1.2">Antigravity</span></button>
+          <button class="tile2"><svg class="i"><use href="#chat"/></svg><span style="text-align:center;line-height:1.2">Gemini</span></button>
+          <button class="tile2"><svg class="i"><use href="#play"/></svg><span style="text-align:center;line-height:1.2">YouTube</span></button>
+          </div>
+          <div class="qlab">Nguồn</div>
+          <div class="pwr">
+            <button class="btn"><svg class="i"><use href="#lock"/></svg>Khóa</button>
+            <button class="btn warn"><svg class="i"><use href="#refresh"/></svg>Khởi động lại</button>
+            <button class="btn warn"><svg class="i"><use href="#power"/></svg>Tắt máy</button>
+          </div>
+        </div>
+      </div></div><figcaption>1 · Đang nghe — giọng nói bên trái, nút nhanh bên phải</figcaption></figure>
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot "></span>Chờ lệnh</span><span class="clock num">23:05</span></div>
+          <div class="center"><div class="sub">Nói "Trợ lý ơi" hoặc chạm một nút</div><div class="chip"><svg class="i"><use href="#bell"/></svg>1 nhắc việc · nghỉ lúc 23:40</div></div>
+          <div class="voicebar"><button class="btn grow"><svg class="i"><use href="#mic"/></svg>Tắt mic</button><button class="btn" aria-label="Chỉnh vùng né sọc"><svg class="i"><use href="#sliders"/></svg></button></div>
+        </div>
+        <div class="qcol">
+          <div class="qlab"><span>Ứng dụng</span><span>Chạm để mở</span></div>
+          <div class="tiles">
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Johnny</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Văn Trường</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Cốc Cốc</span></button>
+          <button class="tile2"><svg class="i"><use href="#code"/></svg><span style="text-align:center;line-height:1.2">Antigravity</span></button>
+          <button class="tile2"><svg class="i"><use href="#chat"/></svg><span style="text-align:center;line-height:1.2">Gemini</span></button>
+          <button class="tile2"><svg class="i"><use href="#play"/></svg><span style="text-align:center;line-height:1.2">YouTube</span></button>
+          </div>
+          <div class="qlab">Nguồn</div>
+          <div class="pwr">
+            <button class="btn"><svg class="i"><use href="#lock"/></svg>Khóa</button>
+            <button class="btn warn"><svg class="i"><use href="#refresh"/></svg>Khởi động lại</button>
+            <button class="btn warn"><svg class="i"><use href="#power"/></svg>Tắt máy</button>
+          </div>
+        </div>
+      </div></div><figcaption>2 · Chờ lệnh — nút nhanh luôn sẵn sàng</figcaption></figure>
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot ok"></span>Đã xong</span><span class="clock num">23:05</span></div>
+          <div class="center">
+            <div class="said dim">Mở Chrome profile Johnny vào YouTube rồi mở luôn Antigravity</div>
+            <div class="chip"><svg class="i"><use href="#globe"/></svg>Chrome · Johnny · youtube.com</div>
+            <div class="chip"><svg class="i"><use href="#code"/></svg>Antigravity</div>
+          </div>
+          <div class="voicebar"><button class="btn grow"><svg class="i"><use href="#mic"/></svg>Tắt mic</button><button class="btn" aria-label="Chỉnh vùng né sọc"><svg class="i"><use href="#sliders"/></svg></button></div>
+        </div>
+        <div class="qcol">
+          <div class="qlab"><span>Ứng dụng</span><span>Chạm để mở</span></div>
+          <div class="tiles">
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Johnny</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Văn Trường</span></button>
+          <button class="tile2"><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Cốc Cốc</span></button>
+          <button class="tile2"><svg class="i"><use href="#code"/></svg><span style="text-align:center;line-height:1.2">Antigravity</span></button>
+          <button class="tile2"><svg class="i"><use href="#chat"/></svg><span style="text-align:center;line-height:1.2">Gemini</span></button>
+          <button class="tile2"><svg class="i"><use href="#play"/></svg><span style="text-align:center;line-height:1.2">YouTube</span></button>
+          </div>
+          <div class="qlab">Nguồn</div>
+          <div class="pwr">
+            <button class="btn"><svg class="i"><use href="#lock"/></svg>Khóa</button>
+            <button class="btn warn"><svg class="i"><use href="#refresh"/></svg>Khởi động lại</button>
+            <button class="btn warn"><svg class="i"><use href="#power"/></svg>Tắt máy</button>
+          </div>
+        </div>
+      </div></div><figcaption>3 · Kết quả — báo lại đúng việc đã làm</figcaption></figure>
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot bad"></span>Sắp tắt máy</span><span class="clock num">23:12</span></div>
+          <div class="center">
+            <div class="sub">Laptop sẽ tắt sau</div>
+            <div class="big num">5<span style="font-size:24px;color:var(--t3)"> giây</span></div>
+            <div class="track" role="progressbar" aria-valuenow="5" aria-valuemin="0" aria-valuemax="8"><i></i></div>
+          </div>
+          <div class="sub">Nói "hủy" hoặc chạm nút bên phải</div>
+        </div>
+        <div class="qcol" style="justify-content:center">
+          <button class="btn danger" style="min-height:120px;font-size:20px"><svg class="i" style="width:22px;height:22px"><use href="#x"/></svg>Hủy ngay</button>
+        </div>
+      </div></div><figcaption>4 · Chạm Tắt máy hoặc Khởi động lại đều vào đếm ngược 8 giây</figcaption></figure>
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot "></span>Laptop đang khóa</span><span class="clock num">23:50</span></div>
+          <div class="center">
+            <div class="lockrow"><svg class="i"><use href="#lock"/></svg>Chỉ hỏi đáp, âm lượng, hẹn giờ và tắt máy</div>
+            <div class="said dim">Mở Antigravity</div>
+            <div class="sub">Mở khóa laptop để chạy lệnh này</div>
+          </div>
+          <div class="voicebar"><button class="btn grow"><svg class="i"><use href="#mic"/></svg>Tắt mic</button><button class="btn" aria-label="Chỉnh vùng né sọc"><svg class="i"><use href="#sliders"/></svg></button></div>
+        </div>
+        <div class="qcol">
+          <div class="qlab"><span>Ứng dụng</span><span>Tạm khóa</span></div>
+          <div class="tiles">
+          <button class="tile2" disabled><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Johnny</span></button>
+          <button class="tile2" disabled><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Chrome<br>Văn Trường</span></button>
+          <button class="tile2" disabled><svg class="i"><use href="#globe"/></svg><span style="text-align:center;line-height:1.2">Cốc Cốc</span></button>
+          <button class="tile2" disabled><svg class="i"><use href="#code"/></svg><span style="text-align:center;line-height:1.2">Antigravity</span></button>
+          <button class="tile2" disabled><svg class="i"><use href="#chat"/></svg><span style="text-align:center;line-height:1.2">Gemini</span></button>
+          <button class="tile2" disabled><svg class="i"><use href="#play"/></svg><span style="text-align:center;line-height:1.2">YouTube</span></button>
+          </div>
+          <div class="qlab">Nguồn</div>
+          <div class="pwr">
+            <button class="btn"><svg class="i"><use href="#lock"/></svg>Khóa</button>
+            <button class="btn warn"><svg class="i"><use href="#refresh"/></svg>Khởi động lại</button>
+            <button class="btn warn"><svg class="i"><use href="#power"/></svg>Tắt máy</button>
+          </div>
+        </div>
+      </div></div><figcaption>5 · Laptop khóa — nút mở app mờ đi, nút nguồn vẫn dùng được</figcaption></figure>
+      <figure class="pw"><div class="phone"><div class="safe">
+        <div class="vcol">
+          <div class="top"><span class="state"><span class="dot live"></span>Nhắc việc</span><span class="clock num">23:40</span></div>
+          <div class="center"><div class="chip"><svg class="i"><use href="#clock"/></svg>Hẹn lúc 23:40</div><div class="said">Nghỉ giải lao 20 phút</div></div>
+        </div>
+        <div class="qcol" style="justify-content:center"><button class="btn primary" style="min-height:96px;font-size:18px">Tắt báo thức</button></div>
+      </div></div><figcaption>6 · Nhắc việc — nói "ok rồi" cũng tắt được</figcaption></figure>
+
+    </div>
+  </section>
+
+  <!-- LAPTOP -->
+  <section class="sec">
+    <h2>Trang cài đặt trên laptop</h2>
+    <p>Chỉ mở được từ chính laptop (<span class="mono">127.0.0.1</span>). Thanh bên 248px, nội dung co giãn. Màu nhấn chỉ xuất hiện ở trạng thái đang nghe và mục đang chọn.</p>
+    <div class="win">
+      <div class="tb"><svg class="i" style="width:14px;height:14px"><use href="#lock"/></svg><span class="mono">https://127.0.0.1:8443/settings</span></div>
+      <div class="app">
+        <aside class="side">
+          <div class="brand"><svg width="24" height="24" viewBox="0 0 96 96"><use href="#mark"/></svg>Voice Admin</div>
+          <nav class="nav" aria-label="Chính">
+            <a class="on" href="#"><svg class="i"><use href="#phone"/></svg>Thiết bị</a>
+            <a href="#"><svg class="i"><use href="#key"/></svg>AI API</a>
+            <a href="#"><svg class="i"><use href="#mic"/></svg>Giọng nói</a>
+            <div class="lab">Hành động</div>
+            <a href="#"><svg class="i"><use href="#plus"/></svg>Nút nhanh</a>
+            <a href="#"><svg class="i"><use href="#app"/></svg>Ứng dụng và lối tắt</a>
+            <a href="#"><svg class="i"><use href="#globe"/></svg>Trình duyệt và profile</a>
+            <a href="#"><svg class="i"><use href="#clock"/></svg>Hẹn giờ</a>
+            <a href="#"><svg class="i"><use href="#list"/></svg>Nhật ký</a>
+          </nav>
+          <div class="foot"><span class="dot ok"></span>Đang chạy với quyền Admin</div>
+        </aside>
+        <div class="main">
+          <div class="head">
+            <div><h2>Thiết bị</h2><div class="s">1 thiết bị đã ghép nối · mạng Wi-Fi nhà</div></div>
+            <button class="btn primary"><svg class="i"><use href="#phone"/></svg>Ghép nối thiết bị mới</button>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <h3>Xiaomi K50 Pro</h3>
+              <div class="kv">
+                <span>Trạng thái</span><b><span class="state"><span class="dot live"></span>Đang nghe</span></b>
+                <span>Địa chỉ</span><b class="mono">https://may-tinh.local:8443</b>
+                <span>Ghép nối lúc</span><b class="num">24/12/2026, 23:04</b>
+                <span>Vùng né sọc</span><b>Lề trái 24%</b>
+                <span>Từ khóa gọi</span><b>Trợ lý ơi · Jarvis</b>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:20px"><button class="btn">Chỉnh vùng né sọc</button><button class="btn">Thu hồi quyền</button></div>
+            </div>
+            <div class="card qr">
+              <h3 style="margin:0;justify-self:start">Ghép nối</h3>
+              <div class="box">
+                <svg viewBox="0 0 21 21" width="128" height="128" shape-rendering="crispEdges"><rect width="21" height="21" fill="#EEF3EF"/><g fill="#111"><path d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z"/><g fill="#EEF3EF"><path d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"/></g><path d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2zM9 1h2v2H9zM9 5h4v1H9zM8 8h2v2H8zM12 8h3v2h-3zM16 9h3v2h-3zM9 12h3v2H9zM13 12h2v4h-2zM16 14h4v2h-4zM9 16h2v4H9zM12 18h4v2h-4zM18 18h2v2h-2z"/></g></svg>
+              </div>
+              <div class="pin num">482 906</div>
+              <div class="hint">Mở link trên K50 Pro hoặc nhập mã trong 5 phút</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Lệnh gần đây</h3>
+            <table class="log">
+              <tr><th>Giờ</th><th>Câu nghe được</th><th>Hành động</th><th>Kết quả</th></tr>
+              <tr><td class="num">23:05:12</td><td>Mở Chrome profile Johnny vào YouTube rồi mở luôn Antigravity</td><td>open_browser_profile, open_app</td><td>Đã chạy</td></tr>
+              <tr><td class="num">23:12:40</td><td>Tắt máy</td><td>system_power</td><td>Đã hủy ở giây thứ 5</td></tr>
+              <tr><td class="num">23:50:03</td><td>Mở Antigravity</td><td>open_app</td><td>Chặn: laptop đang khóa</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOKENS -->
+  <section class="sec">
+    <h2>Màu sắc và chữ</h2>
+    <p>Một dải xám trung tính, ba vai trò chữ, một màu nhấn. Đỏ chỉ dùng cho đếm ngược tắt máy. Xanh lá chỉ báo hoàn tất. Chữ <b style="font-weight:500">Be Vietnam Pro</b> cho giao diện, <span class="mono">JetBrains Mono</span> cho số và địa chỉ; trọng lượng 400 và 500.</p>
+    <div class="tok">
+      <div class="sw" style="background:#000">#000000 nền OLED</div>
+      <div class="sw" style="background:#0F0F10">#0F0F10 bề mặt 1</div>
+      <div class="sw" style="background:#171718">#171718 bề mặt 2</div>
+      <div class="sw" style="background:#EEF3EF;color:#333">#EEF3EF chữ chính</div>
+      <div class="sw" style="background:#A2A9A5;color:#111">#A2A9A5 chữ phụ</div>
+      <div class="sw" style="background:#52E08F;color:#03140A">#52E08F nhấn</div>
+      <div class="sw" style="background:#E5604F;color:#1c0905">#E5604F nguy hiểm</div>
+      <div class="sw" style="background:#52E08F;color:#03140A">#52E08F hoàn tất (cùng màu nhấn)</div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
+
+

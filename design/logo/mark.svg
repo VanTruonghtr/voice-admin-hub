@@ -1,0 +1,12 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Voice Admin Hub">
+  <!-- Vòng hở phía trên = nút nguồn / quyền Admin; 3 vạch = giọng nói -->
+  <g fill="none" stroke="#EEF3EF" stroke-width="7" stroke-linecap="round">
+    <path d="M33.5 21.2A33 33 0 1 0 62.5 21.2"/>
+  </g>
+  <g stroke="#52E08F" stroke-width="7" stroke-linecap="round">
+    <path d="M36 42v12"/>
+    <path d="M48 28v40"/>
+    <path d="M60 38v20"/>
+  </g>
+</svg>
+

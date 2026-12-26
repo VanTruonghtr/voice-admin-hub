@@ -1,0 +1,28 @@
+# Secrets & local runtime state (TUYET DOI KHONG COMMIT)
+config/secrets.env
+config/paired_devices.json
+config/timers.json
+config/shortcuts.json
+config/settings.json
+logs/
+
+# Python / uv
+server/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Android secrets, local paths & build outputs
+android/keystore/
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+*.jks
+*.keystore
+
+# Built APKs (duoc dinh kem qua GitHub Releases de update OTA)
+release/
+*.apk

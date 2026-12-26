@@ -1,0 +1,12 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" role="img" aria-label="Voice Admin Hub">
+  <rect width="420" height="96" fill="#0B0B0C"/>
+  <g transform="translate(8 0)">
+    <path d="M33.5 21.2A33 33 0 1 0 62.5 21.2" fill="none" stroke="#EEF3EF" stroke-width="7" stroke-linecap="round"/>
+    <g stroke="#52E08F" stroke-width="7" stroke-linecap="round">
+      <path d="M36 42v12"/><path d="M48 28v40"/><path d="M60 38v20"/>
+    </g>
+  </g>
+  <text x="104" y="48" font-family="'Be Vietnam Pro','Segoe UI',sans-serif" font-size="30" font-weight="500" fill="#EEF3EF" letter-spacing="-0.4">Voice Admin</text>
+  <text x="104" y="76" font-family="'Be Vietnam Pro','Segoe UI',sans-serif" font-size="18" font-weight="400" fill="#8A918D">Hub</text>
+</svg>
+

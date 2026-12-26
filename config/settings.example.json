@@ -1,0 +1,15 @@
+{
+  "port": 8765,
+  "discovery_port": 8766,
+  "direct_connect": true,
+  "model": "gemini-helium",
+  "wake": ["trợ lý", "jarvis"],
+  "free_listen": false,
+  "countdown_seconds": 8,
+  "followup_seconds": 15,
+  "silence_seconds": 0.85,
+  "max_utterance_seconds": 15,
+  "vad_min_rms": 450,
+  "ai_timeout_seconds": 30,
+  "alarm_max_seconds": 120
+}

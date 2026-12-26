@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voice Admin</string>
+    <string name="notif_channel">Đang lắng nghe</string>
+    <string name="notif_title">Voice Admin đang nghe</string>
+    <string name="notif_text">Đang kết nối với laptop</string>
+</resources>

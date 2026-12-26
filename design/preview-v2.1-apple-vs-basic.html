@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Admin — Chọn giao diện: Apple Liquid Glass vs Basic Minimal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{
+  background:#0D0E10; color:#F5F5F7;
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Be Vietnam Pro','Segoe UI',sans-serif;
+  padding:28px 24px 64px; font-size:14px; line-height:1.45;
+}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:34px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font-size:21px;font-weight:500;letter-spacing:-.2px}
+.sub{color:rgba(235,235,245,.62);font-size:13px;margin-top:4px}
+.btn-top{
+  background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.16);
+  color:#F5F5F7; padding:7px 14px; border-radius:999px; font:inherit; font-size:12px; cursor:pointer;
+}
+.btn-top.on{background:#F5F5F7;color:#000;border-color:transparent;font-weight:500}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sec{display:grid;gap:12px}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline}
+.sec-head h2{font-size:16px;font-weight:500}
+.sec-head span{font-size:12px;color:rgba(235,235,245,.52)}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Khung tỷ lệ thật Xiaomi K50 Pro xoay ngang (20:9 => 920 x 414) */
+.k50{
+  width:920px; height:414px; max-width:100%;
+  background:#000; border-radius:38px; border:1.5px solid rgba(255,255,255,.14);
+  position:relative; overflow:hidden; display:flex; flex-direction:column;
+  box-shadow:0 24px 64px rgba(0,0,0,.7);
+}
+.stripes{position:absolute;inset:0;pointer-events:none;z-index:20;transition:opacity .2s}
+.stripes i{
+  position:absolute; left:0; right:0; height:2.5px;
+  background:#39FF5A; box-shadow:0 0 8px 1px rgba(57,255,90,.8);
+}
+.stripes i:nth-child(1){top:26%}
+.stripes i:nth-child(2){top:38%}
+.stripes i:nth-child(3){top:50%}
+.stripes i:nth-child(4){top:63%}
+.stripes i:nth-child(5){top:77%}
+.hide-stripes .stripes{opacity:0}
+
+/* Cấu trúc 2 dải sạch Trên (0-24%) - Dưới (78-100%) + khe giữa */
+.top-band{height:24%;min-height:94px;padding:12px 28px 4px;display:flex;gap:12px;align-items:center;position:relative;z-index:5}
+.mid-band{flex:1;padding:4px 28px;display:flex;flex-direction:column;justify-content:space-between;position:relative;z-index:5}
+.bot-band{height:22%;min-height:82px;padding:4px 28px 12px;display:flex;align-items:center;gap:10px;position:relative;z-index:5}
+
+/* ================================================================
+   PHƯƠNG ÁN A: APPLE LIQUID GLASS (iOS 26 / visionOS Dark OLED)
+   ================================================================ */
+.apple .ambient{
+  position:absolute; inset:0; pointer-events:none; z-index:1;
+  background:
+    radial-gradient(460px 130px at 22% 8%, rgba(165,205,255,.13), transparent 70%),
+    radial-gradient(420px 120px at 78% 10%, rgba(190,235,215,.09), transparent 70%),
+    radial-gradient(520px 120px at 50% 96%, rgba(175,200,240,.11), transparent 72%);
+}
+.glass{
+  background:linear-gradient(180deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.055) 100%);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26), inset 0 -1px 0 rgba(255,255,255,.04), 0 8px 24px rgba(0,0,0,.45);
+  backdrop-filter:blur(24px) saturate(140%);
+}
+.glass-soft{
+  background:linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.04) 100%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20);
+}
+.glass-pill{border-radius:999px}
+.glass-card{border-radius:22px}
+.glass-tile{border-radius:20px}
+
+.apple .status-card{
+  flex:1.05; min-width:0; height:100%; padding:10px 16px;
+  display:flex; flex-direction:column; justify-content:space-between;
+}
+.row-sb{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.green{background:#30D158;box-shadow:0 0 8px rgba(48,209,88,.7)}
+.dot.red{background:#FF453A}
+.st-lbl{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(235,235,245,.78);font-weight:500}
+.clk{font-size:13px;color:#F5F5F7;font-weight:500}
+.tx-main{font-size:14.5px;color:#F5F5F7;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-sub{font-size:12px;color:rgba(235,235,245,.58);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-ok{font-size:12px;color:#30D158;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.app-row{flex:1.15;min-width:0;height:100%;display:flex;gap:8px;overflow:hidden}
+.a-tile{
+  flex:0 0 82px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+  padding:6px 4px; text-align:center; font-size:11px; line-height:1.16; color:#F5F5F7;
+}
+.a-tile svg{color:rgba(245,245,247,.92)}
+
+/* Khe sạch 1 (giữa sọc 1 & 2) và Khe sạch 4 (giữa sọc 4 & 5) */
+.lane-top{display:flex;justify-content:center;padding-top:4px}
+.tele-pill{
+  height:28px; padding:0 14px; display:inline-flex; align-items:center; gap:12px;
+  font-size:11.5px; color:rgba(235,235,245,.78);
+}
+.tele-pill b{color:#F5F5F7;font-weight:500}
+.tele-pill .sep-dot{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.26)}
+
+.siri-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:36px}
+.siri-wave span{width:3.5px;border-radius:99px;background:linear-gradient(180deg,#F5F5F7,#30D158);height:var(--h);opacity:.9}
+
+.lane-bot{display:flex;justify-content:space-between;align-items:center;padding-bottom:3px}
+.seg{
+  height:32px; padding:3px; display:inline-flex; gap:2px; align-items:center;
+}
+.seg span{
+  height:100%; padding:0 13px; border-radius:999px; display:flex; align-items:center; gap:5px;
+  font-size:11.5px; color:rgba(235,235,245,.66); font-weight:500;
+}
+.seg span.on{
+  background:rgba(255,255,255,.20); color:#FFF;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32);
+}
+.mini-glass-grp{display:flex;gap:6px}
+.mini-pill{
+  height:32px; padding:0 12px; display:inline-flex; align-items:center; gap:5px;
+  font-size:11.5px; color:rgba(235,235,245,.82);
+}
+
+/* Bottom Liquid Glass Floating Dock */
+.dock-grp{height:100%;padding:4px;display:flex;align-items:center;gap:4px}
+.dock-talk{
+  height:100%; padding:0 16px; border-radius:999px;
+  background:#F5F5F7; color:#000; font-size:13px; font-weight:600;
+  display:flex; align-items:center; gap:6px; white-space:nowrap;
+  box-shadow:0 4px 16px rgba(255,255,255,.18);
+}
+.dock-talk.listening{background:#30D158;color:#021A08;box-shadow:0 4px 18px rgba(48,209,88,.35)}
+.dock-pill-sub{
+  height:100%; padding:0 13px; border-radius:999px;
+  color:rgba(245,245,247,.88); font-size:12.5px; font-weight:500;
+  display:flex; align-items:center; gap:5px; white-space:nowrap;
+}
+.dock-ic{
+  width:42px; height:100%; border-radius:999px; color:#F5F5F7;
+  display:grid; place-items:center;
+}
+.dock-media{flex:1;height:100%;padding:4px;display:flex;align-items:center;gap:2px}
+.dm-btn{flex:1;height:100%;border-radius:999px;color:rgba(245,245,247,.86);display:grid;place-items:center}
+.dock-pwr{height:100%;padding:4px;display:flex;align-items:center;gap:4px}
+.dp-btn{
+  width:52px; height:100%; border-radius:18px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  font-size:10px; color:rgba(245,245,247,.82);
+}
+.dp-btn.danger{
+  width:64px; color:#FF6961;
+  background:rgba(255,69,58,.15);
+  border:1px solid rgba(255,69,58,.32);
+}
+.pad-glass{
+  flex:1; margin:6px 0; border-radius:24px;
+  display:grid; place-items:center; position:relative;
+  background:linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.025) 100%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+}
+.pad-glass span{color:rgba(235,235,245,.55);font-size:12px}
+
+/* ================================================================
+   PHƯƠNG ÁN B: BASIC MINIMAL OLED (Phẳng, tối giản tuyệt đối)
+   ================================================================ */
+.basic .b-card{
+  background:#121214; border:1px solid rgba(255,255,255,.09); border-radius:14px;
+}
+.basic .b-tile{
+  background:#141416; border:1px solid rgba(255,255,255,.09); border-radius:12px;
+}
+.basic .b-pill{
+  background:#141416; border:1px solid rgba(255,255,255,.09); border-radius:10px;
+}
+.basic .b-seg-on{background:#26262A;color:#FFF;border-radius:8px}
+.basic .b-talk{background:#F5F5F7;color:#000;border-radius:12px;height:100%;padding:0 16px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.basic .b-btn{height:100%;padding:0 12px;background:#141416;border:1px solid rgba(255,255,255,.09);border-radius:12px;color:#E5E5EA;font-size:12.5px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.basic .b-ic{width:46px;height:100%;background:#141416;border:1px solid rgba(255,255,255,.09);border-radius:12px;color:#E5E5EA;display:grid;place-items:center;flex:none}
+.basic .b-mkey{flex:1;height:100%;background:#111113;border:1px solid rgba(255,255,255,.08);border-radius:10px;color:#A1A1A6;display:grid;place-items:center}
+.basic .b-pwr{width:54px;height:100%;background:#141416;border:1px solid rgba(255,255,255,.09);border-radius:12px;color:#E5E5EA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px}
+.basic .b-pwr.danger{width:64px;border-color:rgba(255,69,58,.35);color:#FF6961;background:rgba(255,69,58,.08)}
+.basic .b-wave span{background:#30D158}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="zap" viewBox="0 0 24 24"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></symbol>
+  <symbol id="pp" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6zM15 6v12M19 6v12"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></symbol>
+  <symbol id="vd" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="vm" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="vu" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="moff" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11"/><path d="M8 20h8M12 16v4M4 4l16 16"/></symbol>
+  <symbol id="mouse" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0zM12 6v4"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
+
+<div class="wrap" id="root">
+  <header>
+    <div>
+      <h1>Chọn phong cách giao diện Voice Admin (K50 Pro)</h1>
+      <div class="sub">Cả 2 phương án đều giữ trọn toàn bộ tính năng v2.0 (giọng nói, Touchpad, độ sáng, Clipboard 2 chiều, Media, Nguồn) và căn sạch ngoài 5 đường sọc xanh.</div>
+    </div>
+    <button class="btn-top on" onclick="document.getElementById('root').classList.toggle('hide-stripes');this.classList.toggle('on')">Hiện 5 sọc K50 Pro</button>
+  </header>
+
+  <!-- ==================== PHƯƠNG ÁN A1: APPLE LIQUID GLASS (DECK) ==================== -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Phương án A · Apple Liquid Glass (iOS 26 / visionOS Dark OLED) — Bảng điều khiển</h2>
+      <span>Kính mờ có viền bắt sáng 1px, bo tròn mềm, sạch mắt</span>
+    </div>
+    <div class="k50 apple">
+      <div class="ambient"></div>
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+
+      <div class="top-band">
+        <div class="status-card glass glass-card">
+          <div class="row-sb">
+            <span class="st-lbl"><span class="dot green"></span>Đang nghe</span>
+            <span class="clk mono">00:26</span>
+          </div>
+          <div>
+            <div class="tx-main">Mở Chrome Johnny vào YouTube rồi mở Antigravity</div>
+            <div class="tx-ok">Đã mở Chrome · Johnny · youtube.com · Antigravity</div>
+          </div>
+        </div>
+        <div class="app-row">
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Johnny</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Văn Trường</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#globe"/></svg><span>Cốc Cốc</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#code"/></svg><span>Antigravity</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#chat"/></svg><span>Gemini</span></div>
+        </div>
+      </div>
+
+      <div class="mid-band">
+        <div class="lane-top">
+          <div class="tele-pill glass-soft glass-pill mono">
+            <span>CPU <b>24%</b></span><i class="sep-dot"></i>
+            <span>RAM <b>58%</b></span><i class="sep-dot"></i>
+            <span>Pin <b>86%</b></span><i class="sep-dot"></i>
+            <span>Đang mở: <b>Antigravity</b></span>
+          </div>
+        </div>
+
+        <div class="siri-wave">
+          <span style="--h:10px"></span><span style="--h:18px"></span><span style="--h:28px"></span>
+          <span style="--h:22px"></span><span style="--h:34px"></span><span style="--h:26px"></span>
+          <span style="--h:36px"></span><span style="--h:20px"></span><span style="--h:30px"></span>
+          <span style="--h:16px"></span><span style="--h:24px"></span><span style="--h:12px"></span>
+        </div>
+
+        <div class="lane-bot">
+          <div class="seg glass-soft glass-pill">
+            <span class="on">Điều khiển</span>
+            <span>Touchpad</span>
+            <span>Hệ thống</span>
+          </div>
+          <div class="mini-glass-grp">
+            <div class="mini-pill glass-soft glass-pill"><svg class="i" style="width:14px;height:14px"><use href="#cam"/></svg>Chụp màn hình</div>
+            <div class="mini-pill glass-soft glass-pill"><svg class="i" style="width:14px;height:14px"><use href="#moff"/></svg>Tắt màn hình</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bot-band">
+        <div class="dock-grp glass glass-pill">
+          <div class="dock-talk listening"><svg class="i"><use href="#mic"/></svg>Đang nghe</div>
+          <div class="dock-pill-sub"><svg class="i" style="width:15px;height:15px"><use href="#zap"/></svg>Từ khóa</div>
+          <div class="dock-ic"><svg class="i"><use href="#mic"/></svg></div>
+          <div class="dock-ic"><svg class="i"><use href="#sliders"/></svg></div>
+        </div>
+        <div class="dock-media glass glass-pill">
+          <div class="dm-btn"><svg class="i"><use href="#prev"/></svg></div>
+          <div class="dm-btn"><svg class="i"><use href="#pp"/></svg></div>
+          <div class="dm-btn"><svg class="i"><use href="#next"/></svg></div>
+          <div class="dm-btn"><svg class="i"><use href="#vd"/></svg></div>
+          <div class="dm-btn"><svg class="i"><use href="#vm"/></svg></div>
+          <div class="dm-btn"><svg class="i"><use href="#vu"/></svg></div>
+        </div>
+        <div class="dock-pwr glass" style="border-radius:22px">
+          <div class="dp-btn"><svg class="i"><use href="#moon"/></svg>Ngủ</div>
+          <div class="dp-btn"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="dp-btn danger"><svg class="i"><use href="#refresh"/></svg>Khởi động</div>
+          <div class="dp-btn danger"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHƯƠNG ÁN A2: APPLE LIQUID GLASS (TOUCHPAD) ==================== -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Phương án A (tiếp) · Apple Liquid Glass — Chế độ Touchpad</h2>
+      <span>Kéo mượt trên mặt kính mờ giữa màn hình, click & cuộn ở thanh dưới</span>
+    </div>
+    <div class="k50 apple">
+      <div class="ambient"></div>
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="top-band">
+        <div class="status-card glass glass-card">
+          <div class="row-sb">
+            <span class="st-lbl"><span class="dot green"></span>Sẵn sàng · Google Chrome</span>
+            <span class="clk mono">00:27</span>
+          </div>
+          <div>
+            <div class="tx-main">Bàn di chuột không dây</div>
+            <div class="tx-sub">Kéo để di chuột · Chạm để click trái · 2 chạm để click đúp</div>
+          </div>
+        </div>
+        <div class="app-row">
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#globe"/></svg><span>Desktop</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#code"/></svg><span>Đổi cửa sổ</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#sliders"/></svg><span>Task Mgr</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#chat"/></svg><span>Dán Ctrl+V</span></div>
+          <div class="a-tile glass glass-tile"><svg class="i"><use href="#cam"/></svg><span>Chụp MH</span></div>
+        </div>
+      </div>
+      <div class="mid-band">
+        <div class="pad-glass"><span>Vùng cảm ứng chuột</span></div>
+        <div class="lane-bot">
+          <div class="seg glass-soft glass-pill">
+            <span>Điều khiển</span>
+            <span class="on">Touchpad</span>
+            <span>Hệ thống</span>
+          </div>
+          <div class="mini-glass-grp">
+            <div class="mini-pill glass-soft glass-pill"><svg class="i" style="width:14px;height:14px"><use href="#cam"/></svg>Chụp màn hình</div>
+            <div class="mini-pill glass-soft glass-pill"><svg class="i" style="width:14px;height:14px"><use href="#moff"/></svg>Tắt màn hình</div>
+          </div>
+        </div>
+      </div>
+      <div class="bot-band">
+        <div class="dock-grp glass glass-pill">
+          <div class="dock-talk"><svg class="i"><use href="#mic"/></svg>Nói ngay</div>
+          <div class="dock-ic"><svg class="i"><use href="#sliders"/></svg></div>
+        </div>
+        <div class="dock-media glass glass-pill" style="padding:4px 6px;gap:6px">
+          <div class="dock-pill-sub" style="flex:1;justify-content:center;background:rgba(255,255,255,.1)">Chuột trái</div>
+          <div class="dock-pill-sub" style="flex:1;justify-content:center;background:rgba(255,255,255,.06)">Chuột phải</div>
+          <div class="dock-ic"><svg class="i"><use href="#up"/></svg></div>
+          <div class="dock-ic"><svg class="i"><use href="#down"/></svg></div>
+        </div>
+        <div class="dock-pwr glass" style="border-radius:22px">
+          <div class="dp-btn"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="dp-btn danger"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHƯƠNG ÁN B: BASIC MINIMAL OLED ==================== -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Phương án B · Basic Minimal OLED (Phẳng hoàn toàn, tối giản tuyệt đối)</h2>
+      <span>Không hiệu ứng kính, chỉ nền đen + thẻ xám than + chữ trắng</span>
+    </div>
+    <div class="k50 basic">
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="top-band">
+        <div class="status-card b-card" style="flex:1.05;min-width:0;height:100%;padding:10px 14px;display:flex;flex-direction:column;justify-content:space-between">
+          <div class="row-sb">
+            <span class="st-lbl"><span class="dot green"></span>Sẵn sàng</span>
+            <span class="clk mono">00:28</span>
+          </div>
+          <div>
+            <div class="tx-main">Nói "Trợ lý ơi" hoặc chạm một nút</div>
+            <div class="tx-sub">CPU 24% · RAM 58% · Pin 86% · Antigravity</div>
+          </div>
+        </div>
+        <div class="app-row">
+          <div class="a-tile b-tile"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Johnny</span></div>
+          <div class="a-tile b-tile"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Văn Trường</span></div>
+          <div class="a-tile b-tile"><svg class="i"><use href="#globe"/></svg><span>Cốc Cốc</span></div>
+          <div class="a-tile b-tile"><svg class="i"><use href="#code"/></svg><span>Antigravity</span></div>
+          <div class="a-tile b-tile"><svg class="i"><use href="#chat"/></svg><span>Gemini</span></div>
+        </div>
+      </div>
+      <div class="mid-band">
+        <div style="height:24px"></div>
+        <div class="siri-wave b-wave">
+          <span style="--h:8px"></span><span style="--h:16px"></span><span style="--h:26px"></span>
+          <span style="--h:18px"></span><span style="--h:32px"></span><span style="--h:24px"></span>
+          <span style="--h:30px"></span><span style="--h:14px"></span><span style="--h:22px"></span>
+          <span style="--h:10px"></span>
+        </div>
+        <div class="lane-bot">
+          <div class="seg b-pill" style="padding:3px">
+            <span class="b-seg-on">Điều khiển</span>
+            <span>Touchpad</span>
+            <span>Hệ thống</span>
+          </div>
+          <div class="mini-glass-grp">
+            <div class="mini-pill b-pill"><svg class="i" style="width:14px;height:14px"><use href="#cam"/></svg>Chụp MH</div>
+            <div class="mini-pill b-pill"><svg class="i" style="width:14px;height:14px"><use href="#moff"/></svg>Tắt MH</div>
+          </div>
+        </div>
+      </div>
+      <div class="bot-band" style="gap:8px">
+        <div class="b-talk"><svg class="i"><use href="#mic"/></svg>Nói ngay</div>
+        <div class="b-btn"><svg class="i" style="width:15px;height:15px"><use href="#zap"/></svg>Từ khóa</div>
+        <div class="b-ic"><svg class="i"><use href="#mic"/></svg></div>
+        <div class="b-ic"><svg class="i"><use href="#sliders"/></svg></div>
+        <div style="flex:1;height:100%;display:flex;gap:6px">
+          <div class="b-mkey"><svg class="i"><use href="#prev"/></svg></div>
+          <div class="b-mkey"><svg class="i"><use href="#pp"/></svg></div>
+          <div class="b-mkey"><svg class="i"><use href="#next"/></svg></div>
+          <div class="b-mkey"><svg class="i"><use href="#vd"/></svg></div>
+          <div class="b-mkey"><svg class="i"><use href="#vm"/></svg></div>
+          <div class="b-mkey"><svg class="i"><use href="#vu"/></svg></div>
+        </div>
+        <div style="display:flex;gap:6px;height:100%">
+          <div class="b-pwr"><svg class="i"><use href="#moon"/></svg>Ngủ</div>
+          <div class="b-pwr"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="b-pwr danger"><svg class="i"><use href="#refresh"/></svg>Khởi động</div>
+          <div class="b-pwr danger"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

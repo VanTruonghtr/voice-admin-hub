@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Admin v2.0 Cyberdeck — Xem trước giao diện Cyberpunk K50 Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#000; --s1:#090C10; --s2:#10151C; --s3:#1A222D;
+  --t1:#F3FAF6; --t2:#9EB0BA; --t3:#637682;
+  --g:#39FF5A; --c:#00F0FF; --m:#FF2E97; --y:#FCEE0A; --r:#FF2A55;
+  font-family:'Be Vietnam Pro','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#090B0E;color:var(--t1);padding:24px 20px 64px;font-size:13px}
+.wrap{max-width:1000px;margin:0 auto;display:grid;gap:26px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:500;color:var(--c)}
+.sub{color:var(--t2);font-size:13px;margin-top:4px}
+.ctl{background:rgba(0,240,255,.1);border:1px solid rgba(0,240,255,.5);color:var(--c);padding:6px 12px;font:inherit;font-size:12px;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.ctl.on{background:var(--g);color:#031208;border-color:var(--g);font-weight:500}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.case{display:grid;gap:8px}
+.case-title{color:var(--t2);font-size:13px;display:flex;justify-content:space-between}
+
+/* K50 Pro 20:9 landscape (920 x 414) */
+.k50{
+  width:920px; height:414px; max-width:100%;
+  background:#000; border-radius:36px; border:2px solid #1E2A32;
+  position:relative; overflow:hidden; display:flex; flex-direction:column;
+  box-shadow:0 20px 56px rgba(0,0,0,.75);
+}
+.stripes{position:absolute;inset:0;pointer-events:none;z-index:20;transition:opacity .2s}
+.stripes i{position:absolute;left:0;right:0;height:2.5px;background:#39FF5A;box-shadow:0 0 10px 1.5px rgba(57,255,90,.9)}
+.stripes i:nth-child(1){top:26%}
+.stripes i:nth-child(2){top:38%}
+.stripes i:nth-child(3){top:50%}
+.stripes i:nth-child(4){top:63%}
+.stripes i:nth-child(5){top:77%}
+.hide-stripes .stripes{opacity:0}
+
+.cut{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.scut{clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+
+.top-band{height:24%;min-height:92px;padding:10px 28px 4px;display:flex;gap:14px;align-items:center;position:relative;z-index:5}
+.mid-band{flex:1;padding:2px 28px;display:flex;flex-direction:column;justify-content:space-between;position:relative;z-index:5}
+.bot-band{height:22%;min-height:80px;padding:4px 28px 10px;display:flex;align-items:center;gap:8px;position:relative;z-index:5}
+
+.top-left{
+  flex:1.05; min-width:0; height:100%; background:var(--s1);
+  border:1px solid rgba(0,240,255,.38); padding:7px 12px;
+  display:flex; flex-direction:column; justify-content:space-between;
+}
+.st-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--c);font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 8px var(--g)}
+.act{color:var(--y);font-size:11px}
+.clk{color:var(--t1);font-size:13px;font-weight:500}
+.msg1{font-size:14px;font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg2{font-size:12px;color:var(--g);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.strip{flex:1.15;min-width:0;height:100%;display:flex;gap:8px;overflow:hidden;align-items:stretch}
+.ntile{
+  flex:0 0 84px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  padding:5px 4px; font-size:11px; line-height:1.18; text-align:center; color:var(--t1);
+  border:1.2px solid;
+}
+.ntile.c{background:rgba(0,240,255,.1);border-color:rgba(0,240,255,.65);color:var(--t1)}
+.ntile.c svg{color:var(--c)}
+.ntile.g{background:rgba(57,255,90,.1);border-color:rgba(57,255,90,.65)}
+.ntile.g svg{color:var(--g)}
+.ntile.y{background:rgba(252,238,10,.1);border-color:rgba(252,238,10,.65)}
+.ntile.y svg{color:var(--y)}
+.ntile.m{background:rgba(255,46,151,.1);border-color:rgba(255,46,151,.65)}
+.ntile.m svg{color:var(--m)}
+.ntile.r{background:rgba(255,42,85,.12);border-color:rgba(255,42,85,.7)}
+.ntile.r svg{color:var(--r)}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Middle HUD lanes */
+.tele-row{display:flex;gap:10px;padding-top:6px}
+.led{flex:1;height:26px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid;font-size:10px}
+.led.c{background:rgba(0,240,255,.08);border-color:rgba(0,240,255,.4);color:var(--c)}
+.led.m{background:rgba(255,46,151,.08);border-color:rgba(255,46,151,.4);color:var(--m)}
+.led.y{background:rgba(252,238,10,.08);border-color:rgba(252,238,10,.4);color:var(--y)}
+.led.g{background:rgba(57,255,90,.08);border-color:rgba(57,255,90,.4);color:var(--g)}
+.led .bar{flex:1;height:5px;background:var(--s3);border-radius:2px;overflow:hidden}
+.led .bar span{display:block;height:100%;background:currentColor}
+.led b{color:var(--t1);font-weight:400}
+
+.osc-wrap{flex:1;display:grid;place-items:center}
+.osc{
+  width:560px; height:52px; position:relative; display:flex; align-items:center; justify-content:center; gap:5px;
+}
+.osc::before,.osc::after{content:"";position:absolute;top:0;bottom:0;width:12px;border:1.5px solid rgba(0,240,255,.65)}
+.osc::before{left:0;border-right:0}
+.osc::after{right:0;border-left:0}
+.osc b{display:block;width:3.5px;border-radius:2px;height:var(--h);background:var(--col)}
+
+.mode-row{display:flex;justify-content:space-between;align-items:center;padding-bottom:4px}
+.mchips{display:flex;gap:6px}
+.mchip{
+  height:30px; padding:0 10px; display:flex; align-items:center; gap:5px;
+  font-size:11px; font-weight:500; border:1px solid;
+}
+.mchip.g.on{background:var(--g);color:#031208;border-color:var(--g)}
+.mchip.c.on{background:var(--c);color:#031208;border-color:var(--c)}
+.mchip.y.on{background:var(--y);color:#141200;border-color:var(--y)}
+.mchip.g{background:rgba(57,255,90,.1);color:var(--g);border-color:rgba(57,255,90,.5)}
+.mchip.c{background:rgba(0,240,255,.1);color:var(--c);border-color:rgba(0,240,255,.5)}
+.mchip.y{background:rgba(252,238,10,.1);color:var(--y);border-color:rgba(252,238,10,.5)}
+.mchip.m{background:rgba(255,46,151,.1);color:var(--m);border-color:rgba(255,46,151,.5)}
+
+/* Touchpad stage */
+.pad-box{
+  flex:1; margin:5px 0; border:1px solid rgba(0,240,255,.48); background:rgba(0,240,255,.04);
+  display:grid; place-items:center; position:relative;
+}
+.pad-box span{color:rgba(0,240,255,.78);font-size:11px;letter-spacing:.5px}
+.reticle{position:absolute;left:58%;top:46%;width:44px;height:44px;border-radius:50%;background:rgba(0,240,255,.18);border:1px solid var(--c);display:grid;place-items:center}
+.reticle i{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
+
+/* System rows */
+.sys-row{display:flex;gap:8px;align-items:center}
+.sys-lbl{width:72px;font-size:11px;font-weight:500}
+.sys-btn{flex:1;height:32px;display:grid;place-items:center;font-size:11px;font-weight:500;border:1px solid}
+
+/* Bottom dock */
+.dpill{
+  height:100%; padding:0 13px; display:flex; align-items:center; gap:6px;
+  font-size:12px; font-weight:500; border:1.2px solid; white-space:nowrap;
+}
+.dpill.g-fill{background:var(--g);color:#031208;border-color:var(--g)}
+.dpill.c-fill{background:var(--c);color:#031208;border-color:var(--c)}
+.dpill.c{background:rgba(0,240,255,.1);color:var(--c);border-color:rgba(0,240,255,.6)}
+.dpill.m{background:rgba(255,46,151,.1);color:var(--m);border-color:rgba(255,46,151,.6)}
+.dic{width:46px;height:100%;display:grid;place-items:center;border:1.2px solid;flex:none}
+.dic.g{background:rgba(57,255,90,.1);color:var(--g);border-color:rgba(57,255,90,.6)}
+.dic.c{background:rgba(0,240,255,.1);color:var(--c);border-color:rgba(0,240,255,.6)}
+.sep{width:1px;height:30px;background:rgba(0,240,255,.28);flex:none}
+.mgrp{flex:1;display:flex;gap:6px;height:100%}
+.mkey{flex:1;height:100%;display:grid;place-items:center;border:1px solid}
+.mkey.m{background:rgba(255,46,151,.09);color:var(--m);border-color:rgba(255,46,151,.45)}
+.mkey.c{background:rgba(0,240,255,.09);color:var(--c);border-color:rgba(0,240,255,.45)}
+.mkey.y{background:rgba(252,238,10,.09);color:var(--y);border-color:rgba(252,238,10,.45)}
+.mkey.g{background:rgba(57,255,90,.09);color:var(--g);border-color:rgba(57,255,90,.45)}
+.pgrp{display:flex;gap:6px;height:100%}
+.pbtn{width:54px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;border:1.2px solid}
+.pbtn.y{background:rgba(252,238,10,.1);border-color:rgba(252,238,10,.65);color:var(--t1)} .pbtn.y svg{color:var(--y)}
+.pbtn.r{width:68px;background:rgba(255,42,85,.13);border-color:rgba(255,42,85,.72);color:var(--t1)} .pbtn.r svg{color:var(--r)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="zap" viewBox="0 0 24 24"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></symbol>
+  <symbol id="pp" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6zM15 6v12M19 6v12"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></symbol>
+  <symbol id="vd" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="vm" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="vu" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="mouse" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0zM12 6v4"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="desktop" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="term" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 18h8"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="moff" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11"/><path d="M8 20h8M12 16v4M4 4l16 16"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
+
+<div class="wrap" id="root">
+  <header>
+    <div>
+      <h1>VOICE ADMIN v2.0 // CYBERDECK HUD</h1>
+      <div class="sub">Biến 5 đường sọc xanh trên K50 Pro thành khung ngắm Cyberpunk đa sắc (Cyan · Acid Green · Magenta · Cyber Yellow · Crimson) + 3 chế độ DECK / TOUCHPAD / SYSTEM.</div>
+    </div>
+    <button class="ctl on" onclick="document.getElementById('root').classList.toggle('hide-stripes');this.classList.toggle('on')">Hiện 5 sọc K50 Pro</button>
+  </header>
+
+  <!-- MODE 1: DECK -->
+  <section class="case">
+    <div class="case-title"><span>1 · Chế độ DECK — Giọng nói + Thanh LED CPU/RAM/Pin/Mạng + Sóng phổ 3 màu hòa 5 sọc + Nút nhanh đa sắc</span><span class="mono">920×414</span></div>
+    <div class="k50">
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="top-band">
+        <div class="top-left cut">
+          <div class="st-row">
+            <span class="st mono"><span class="dot"></span>ĐANG NGHE LỆNH <span class="act">// Antigravity</span></span>
+            <span class="clk mono">00:22</span>
+          </div>
+          <div>
+            <div class="msg1">Mở Chrome Johnny vào YouTube rồi mở Antigravity</div>
+            <div class="msg2">Đã mở Chrome · Johnny · youtube.com · Antigravity</div>
+          </div>
+        </div>
+        <div class="strip">
+          <div class="ntile c cut"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Johnny</span></div>
+          <div class="ntile c cut"><svg class="i"><use href="#globe"/></svg><span>Chrome<br>Văn Trường</span></div>
+          <div class="ntile g cut"><svg class="i"><use href="#code"/></svg><span>Antigravity</span></div>
+          <div class="ntile y cut"><svg class="i"><use href="#chat"/></svg><span>Gemini</span></div>
+          <div class="ntile m cut"><svg class="i"><use href="#play"/></svg><span>YouTube</span></div>
+        </div>
+      </div>
+      <div class="mid-band">
+        <div class="tele-row mono">
+          <div class="led c scut"><span>CPU</span><div class="bar"><span style="width:24%"></span></div><b>24%</b></div>
+          <div class="led m scut"><span>RAM</span><div class="bar"><span style="width:58%"></span></div><b>58%</b></div>
+          <div class="led y scut"><span>BAT</span><div class="bar"><span style="width:86%"></span></div><b>86%+</b></div>
+          <div class="led g scut"><span>NET</span><div class="bar"><span style="width:36%"></span></div><b>1.8M</b></div>
+        </div>
+        <div class="osc-wrap">
+          <div class="osc">
+            <b style="--h:10px;--col:var(--c)"></b><b style="--h:18px;--col:var(--c)"></b><b style="--h:26px;--col:var(--c)"></b><b style="--h:16px;--col:var(--c)"></b><b style="--h:30px;--col:var(--c)"></b>
+            <b style="--h:24px;--col:var(--g)"></b><b style="--h:38px;--col:var(--m)"></b><b style="--h:46px;--col:var(--m)"></b><b style="--h:32px;--col:var(--g)"></b><b style="--h:44px;--col:var(--m)"></b>
+            <b style="--h:48px;--col:var(--m)"></b><b style="--h:34px;--col:var(--g)"></b><b style="--h:42px;--col:var(--m)"></b><b style="--h:28px;--col:var(--g)"></b><b style="--h:36px;--col:var(--g)"></b>
+            <b style="--h:24px;--col:var(--c)"></b><b style="--h:30px;--col:var(--c)"></b><b style="--h:18px;--col:var(--c)"></b><b style="--h:22px;--col:var(--c)"></b><b style="--h:12px;--col:var(--c)"></b>
+          </div>
+        </div>
+        <div class="mode-row mono">
+          <div class="mchips">
+            <div class="mchip g on scut"><svg class="i" style="width:14px;height:14px"><use href="#layers"/></svg>DECK</div>
+            <div class="mchip c scut"><svg class="i" style="width:14px;height:14px"><use href="#mouse"/></svg>TOUCHPAD</div>
+            <div class="mchip y scut"><svg class="i" style="width:14px;height:14px"><use href="#sun"/></svg>SYSTEM</div>
+          </div>
+          <div class="mchips">
+            <div class="mchip c scut">Chụp MH</div>
+            <div class="mchip y scut">Tắt MH</div>
+          </div>
+        </div>
+      </div>
+      <div class="bot-band">
+        <div class="dpill c-fill cut"><svg class="i"><use href="#mic"/></svg>Đang nghe</div>
+        <div class="dpill c cut"><svg class="i"><use href="#zap"/></svg>Từ khóa</div>
+        <div class="dic g cut"><svg class="i"><use href="#mic"/></svg></div>
+        <div class="dic c cut"><svg class="i"><use href="#sliders"/></svg></div>
+        <div class="sep"></div>
+        <div class="mgrp">
+          <div class="mkey m scut"><svg class="i"><use href="#prev"/></svg></div>
+          <div class="mkey m scut"><svg class="i"><use href="#pp"/></svg></div>
+          <div class="mkey m scut"><svg class="i"><use href="#next"/></svg></div>
+          <div class="mkey c scut"><svg class="i"><use href="#vd"/></svg></div>
+          <div class="mkey y scut"><svg class="i"><use href="#vm"/></svg></div>
+          <div class="mkey c scut"><svg class="i"><use href="#vu"/></svg></div>
+        </div>
+        <div class="sep"></div>
+        <div class="pgrp">
+          <div class="pbtn y cut"><svg class="i"><use href="#moon"/></svg>Ngủ</div>
+          <div class="pbtn y cut"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="pbtn r cut"><svg class="i"><use href="#refresh"/></svg>Khởi động</div>
+          <div class="pbtn r cut"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODE 2: TOUCHPAD -->
+  <section class="case">
+    <div class="case-title"><span>2 · Chế độ TOUCHPAD — Biến trọn vùng 5 sọc thành bàn di chuột laser không dây + dải phím tắt nhanh (học từ KDE Connect / Macro Deck)</span></div>
+    <div class="k50">
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="top-band">
+        <div class="top-left cut">
+          <div class="st-row"><span class="st mono"><span class="dot"></span>SẴN SÀNG <span class="act">// Google Chrome</span></span><span class="clk mono">00:23</span></div>
+          <div><div class="msg1">Chế độ bàn di chuột không dây</div><div class="msg2">Kéo vùng laser giữa màn hình để di chuột trên laptop</div></div>
+        </div>
+        <div class="strip">
+          <div class="ntile c cut"><svg class="i"><use href="#desktop"/></svg><span>Desktop</span></div>
+          <div class="ntile g cut"><svg class="i"><use href="#layers"/></svg><span>Đổi cửa sổ</span></div>
+          <div class="ntile y cut"><svg class="i"><use href="#term"/></svg><span>Task Mgr</span></div>
+          <div class="ntile m cut"><svg class="i"><use href="#clip"/></svg><span>Dán Ctrl+V</span></div>
+          <div class="ntile c cut"><svg class="i"><use href="#clip"/></svg><span>Chép Ctrl+C</span></div>
+        </div>
+      </div>
+      <div class="mid-band">
+        <div class="pad-box cut">
+          <div class="reticle"><i></i></div>
+          <span class="mono">LASER TRACKPAD // KÉO DI CHUYỂN · CHẠM CLICK · 2 CHẠM DOUBLE</span>
+        </div>
+        <div class="mode-row mono">
+          <div class="mchips">
+            <div class="mchip g scut"><svg class="i" style="width:14px;height:14px"><use href="#layers"/></svg>DECK</div>
+            <div class="mchip c on scut"><svg class="i" style="width:14px;height:14px"><use href="#mouse"/></svg>TOUCHPAD</div>
+            <div class="mchip y scut"><svg class="i" style="width:14px;height:14px"><use href="#sun"/></svg>SYSTEM</div>
+          </div>
+          <div class="mchips"><div class="mchip c scut">Chụp MH</div><div class="mchip y scut">Tắt MH</div></div>
+        </div>
+      </div>
+      <div class="bot-band">
+        <div class="dpill g-fill cut"><svg class="i"><use href="#mic"/></svg>Nói ngay</div>
+        <div class="dic c cut"><svg class="i"><use href="#sliders"/></svg></div>
+        <div class="sep"></div>
+        <div class="mgrp">
+          <div class="dpill c cut" style="flex:1.2;justify-content:center"><svg class="i"><use href="#mouse"/></svg>Chuột trái</div>
+          <div class="dpill m cut" style="flex:1.2;justify-content:center"><svg class="i"><use href="#mouse"/></svg>Chuột phải</div>
+          <div class="mkey g scut" style="flex:.65"><svg class="i"><use href="#up"/></svg></div>
+          <div class="mkey g scut" style="flex:.65"><svg class="i"><use href="#down"/></svg></div>
+        </div>
+        <div class="sep"></div>
+        <div class="pgrp">
+          <div class="pbtn y cut"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="pbtn r cut"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODE 3: SYSTEM -->
+  <section class="case">
+    <div class="case-title"><span>3 · Chế độ SYSTEM — Chỉnh độ sáng laptop, đồng bộ Clipboard 2 chiều ĐT ↔ PC, chụp & tắt màn hình (học từ Switchboard / KDE Connect)</span></div>
+    <div class="k50">
+      <div class="stripes"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="top-band">
+        <div class="top-left cut">
+          <div class="st-row"><span class="st mono"><span class="dot"></span>SẴN SÀNG <span class="act">// Antigravity</span></span><span class="clk mono">00:24</span></div>
+          <div><div class="msg1">Trung tâm hệ thống & Clipboard 2 chiều</div><div class="msg2">Đã chép vào clipboard laptop</div></div>
+        </div>
+        <div class="strip">
+          <div class="ntile c cut"><svg class="i"><use href="#cam"/></svg><span>Chụp MH</span></div>
+          <div class="ntile y cut"><svg class="i"><use href="#moff"/></svg><span>Tắt MH</span></div>
+          <div class="ntile g cut"><svg class="i"><use href="#desktop"/></svg><span>Desktop</span></div>
+          <div class="ntile m cut"><svg class="i"><use href="#term"/></svg><span>Task Mgr</span></div>
+          <div class="ntile c cut"><svg class="i"><use href="#layers"/></svg><span>Snipping</span></div>
+        </div>
+      </div>
+      <div class="mid-band">
+        <div class="sys-row mono" style="padding-top:6px">
+          <span class="sys-lbl" style="color:var(--y)">SÁNG MH</span>
+          <div class="sys-btn mchip y scut">-15%</div><div class="sys-btn mchip y scut">30%</div><div class="sys-btn mchip y scut">65%</div><div class="sys-btn mchip y scut">100%</div><div class="sys-btn mchip y scut">+15%</div>
+        </div>
+        <div class="sys-row mono" style="margin-top:auto;margin-bottom:24px">
+          <span class="sys-lbl" style="color:var(--c)">CLIPBOARD</span>
+          <div class="sys-btn mchip c scut">Gửi ĐT → Laptop</div>
+          <div class="sys-btn mchip m scut">Dán thẳng vào Laptop</div>
+          <div class="sys-btn mchip g scut">Lấy Laptop → ĐT</div>
+        </div>
+        <div class="mode-row mono">
+          <div class="mchips">
+            <div class="mchip g scut"><svg class="i" style="width:14px;height:14px"><use href="#layers"/></svg>DECK</div>
+            <div class="mchip c scut"><svg class="i" style="width:14px;height:14px"><use href="#mouse"/></svg>TOUCHPAD</div>
+            <div class="mchip y on scut"><svg class="i" style="width:14px;height:14px"><use href="#sun"/></svg>SYSTEM</div>
+          </div>
+          <div class="mchips"><div class="mchip c scut">Chụp MH</div><div class="mchip y scut">Tắt MH</div></div>
+        </div>
+      </div>
+      <div class="bot-band">
+        <div class="dpill g-fill cut"><svg class="i"><use href="#mic"/></svg>Nói ngay</div>
+        <div class="dpill c cut"><svg class="i"><use href="#zap"/></svg>Từ khóa</div>
+        <div class="dic g cut"><svg class="i"><use href="#mic"/></svg></div>
+        <div class="dic c cut"><svg class="i"><use href="#sliders"/></svg></div>
+        <div class="sep"></div>
+        <div class="mgrp">
+          <div class="mkey m scut"><svg class="i"><use href="#prev"/></svg></div>
+          <div class="mkey m scut"><svg class="i"><use href="#pp"/></svg></div>
+          <div class="mkey m scut"><svg class="i"><use href="#next"/></svg></div>
+          <div class="mkey c scut"><svg class="i"><use href="#vd"/></svg></div>
+          <div class="mkey y scut"><svg class="i"><use href="#vm"/></svg></div>
+          <div class="mkey c scut"><svg class="i"><use href="#vu"/></svg></div>
+        </div>
+        <div class="sep"></div>
+        <div class="pgrp">
+          <div class="pbtn y cut"><svg class="i"><use href="#moon"/></svg>Ngủ</div>
+          <div class="pbtn y cut"><svg class="i"><use href="#lock"/></svg>Khóa</div>
+          <div class="pbtn r cut"><svg class="i"><use href="#refresh"/></svg>Khởi động</div>
+          <div class="pbtn r cut"><svg class="i"><use href="#power"/></svg>Tắt máy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
