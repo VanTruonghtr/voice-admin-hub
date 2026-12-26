@@ -14,7 +14,7 @@ DEFAULT_SETTINGS = {
     "port": 8765,
     "discovery_port": 8766,
     "direct_connect": True,
-    "model": "gemini-helium",
+    "model": "gemini-3.5-flash-lite",
     "wake": ["trợ lý", "jarvis"],
     "free_listen": False,
     "countdown_seconds": 8,

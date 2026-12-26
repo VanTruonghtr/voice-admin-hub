@@ -37,6 +37,9 @@ if sys.platform == "win32":
     _u32.IsWindowVisible.restype = wintypes.BOOL
     _u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     _u32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    _WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    _u32.EnumWindows.argtypes = [_WNDENUMPROC, wintypes.LPARAM]
+    _u32.EnumWindows.restype = wintypes.BOOL
     _u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     _u32.PostMessageW.restype = wintypes.BOOL
     _u32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
@@ -220,10 +223,7 @@ def detect_now_playing() -> str:
     if sys.platform != "win32" or _u32 is None:
         return ""
     try:
-        from ctypes import wintypes
-
         found: list[str] = []
-        proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
         def cb(hwnd, _lp):
             if not _u32.IsWindowVisible(hwnd):
@@ -247,7 +247,7 @@ def detect_now_playing() -> str:
                     found.append(f"{clean[:42]} · VLC")
             return True
 
-        _u32.EnumWindows(proc_t(cb), 0)
+        _u32.EnumWindows(_WNDENUMPROC(cb), 0)
         return found[0] if found else ""
     except Exception:
         return ""
@@ -326,6 +326,7 @@ def collect_metrics(
     """Hardware & audio telemetry (#22, #5, #6, #7, #8, #16, #23)."""
     global _last_net
     active, topmost = _foreground_info()
+    aud = audio_win.get_audio_snapshot(include_apps=include_heavy, dry_run=dry_run)
     out: dict[str, object] = {
         "cpu": 0,
         "ram": 0,
@@ -339,9 +340,9 @@ def collect_metrics(
         "now_playing": detect_now_playing() if not dry_run else "",
         "awake": awake,
         "brightness": brightness,
-        "pc_mic_muted": audio_win.get_pc_mic_muted(dry_run),
-        "output_device": audio_win.get_default_output_name(dry_run),
-        "audio_apps": audio_win.list_audio_apps(dry_run) if include_heavy else [],
+        "pc_mic_muted": aud["pc_mic_muted"],
+        "output_device": aud["output_device"],
+        "audio_apps": aud["audio_apps"] if include_heavy else [],
         "top_procs": top_ram_apps(4) if (include_heavy and not dry_run) else [],
     }
     try:
@@ -751,7 +752,6 @@ def _close_windows(needle: str) -> int:  # pragma: no cover - needs real desktop
     from ctypes import wintypes
 
     own = os.getpid()
-    proc_t = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def exe_stem(pid: int) -> str:
         h = _k32.OpenProcess(0x1000, False, pid)
@@ -790,7 +790,7 @@ def _close_windows(needle: str) -> int:  # pragma: no cover - needs real desktop
             proc_hits.append(hwnd)
         return True
 
-    _u32.EnumWindows(proc_t(cb), 0)
+    _u32.EnumWindows(_WNDENUMPROC(cb), 0)
     targets = title_hits or proc_hits
     for hwnd in targets:
         _u32.PostMessageW(hwnd, 0x0010, 0, 0)

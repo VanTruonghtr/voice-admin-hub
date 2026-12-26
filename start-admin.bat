@@ -20,5 +20,14 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-".venv\Scripts\python.exe" -m hub
+:run_loop
+".venv\Scripts\python.exe" -X faulthandler -m hub
+set "RC=%errorlevel%"
+if "%RC%"=="0" goto :done
+echo.
+echo [VoiceAdminHub] Server dung dot ngot (ma loi %RC%). Tu khoi dong lai sau 2 giay... (Ctrl+C de tat)
+timeout /t 2 /nobreak >nul
+goto :run_loop
+
+:done
 pause

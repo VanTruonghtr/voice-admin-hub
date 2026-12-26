@@ -123,7 +123,7 @@ Từ đánh thức: {", ".join(ctx.wake)}. {follow}
 Thời điểm hiện tại: {ctx.now}. Máy đang {"KHÓA" if ctx.locked else "mở khóa"}.
 
 Quy tắc:
-1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn và wake_word_heard.
+1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn và wake_word_heard. Nếu đoạn âm thanh chỉ có tiếng ồn, tiếng gõ phím hoặc im lặng không có lời nói rõ ràng, đặt transcript="" và wake_word_heard=false, KHÔNG gọi hàm nào khác.
 2. Nếu không có từ đánh thức, KHÔNG gọi hàm nào khác và không trả lời văn bản.
 3. Nếu có lệnh, gọi các hàm tương ứng (có thể nhiều hàm cho một câu, ví dụ mở nhiều ứng dụng).
 4. Nếu là câu hỏi thông thường, trả lời ngắn gọn bằng văn bản tiếng Việt (1-3 câu) và không gọi hàm hành động.
@@ -191,7 +191,7 @@ class GeminiProvider:
             ],
             system_instruction=build_system_prompt(ctx),
             tools=tools,
-            generation_config={"thinking_level": "low"},
+            generation_config={"thinking_level": "minimal"},
             store=False,
         )
 
