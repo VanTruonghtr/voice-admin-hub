@@ -21,6 +21,8 @@ DEFAULT_SETTINGS = {
     "wake": ["mimi", "mi mi", "mimi ơi", "trợ lý"],
     "free_listen": True,
     "voice_reply": True,
+    "owner_only": True,
+    "owner_strictness": "medium",
     "countdown_seconds": 8,
     "followup_seconds": 25,
     "silence_seconds": 0.8,
@@ -68,6 +70,14 @@ class Paths:
     @property
     def memory(self) -> Path:
         return self.config / "memory.json"
+
+    @property
+    def voiceprint(self) -> Path:
+        return self.config / "voiceprint.json"
+
+    @property
+    def owner_wav(self) -> Path:
+        return self.config / "owner_voice.wav"
 
     @property
     def secrets(self) -> Path:

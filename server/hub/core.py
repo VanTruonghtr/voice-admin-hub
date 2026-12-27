@@ -25,6 +25,7 @@ from .timers import TimerManager
 from .tts import configure_tts, synthesize_mimi
 from .util import contains_word, write_json
 from .vad import Vad, pcm_to_wav
+from .voiceprint import ENROLL_PROMPTS, VoiceprintStore, extract_features
 
 log = logging.getLogger("hub.core")
 
@@ -131,6 +132,10 @@ class Hub:
 
         self.pairing = PairingManager(paths.paired, on_pin=on_pin)
         self.memory = MemoryStore(paths.memory)
+        self.voiceprint = VoiceprintStore(paths.voiceprint, paths.owner_wav)
+        self._enrolling = False
+        self._enroll_samples: list[bytes] = []
+        self._last_verify: dict = {}
         self.tiles = TileStore(paths.shortcuts, local_app)
         self.actions = Actions(dry_run, local_app)
         self.ops = SystemOps(dry_run)
@@ -227,7 +232,20 @@ class Hub:
 
     # ------------------------------------------------------------ settings update
     async def update_settings(self, patch: dict) -> dict:
-        allowed = {"assistant_name", "wake", "free_listen", "voice_reply", "tts_voice", "direct_connect", "countdown_seconds", "followup_seconds", "model", "vad_min_rms"}
+        allowed = {
+            "assistant_name",
+            "wake",
+            "free_listen",
+            "voice_reply",
+            "tts_voice",
+            "owner_only",
+            "owner_strictness",
+            "direct_connect",
+            "countdown_seconds",
+            "followup_seconds",
+            "model",
+            "vad_min_rms",
+        }
         for k, v in patch.items():
             if k in allowed:
                 self.settings[k] = v
@@ -286,6 +304,44 @@ class Hub:
     def _recent_dialog(self) -> list[tuple[str, str]]:
         cutoff = time.monotonic() - 900.0
         return [(role, txt) for ts, role, txt in self._dialog if ts >= cutoff][-12:]
+
+    def voiceprint_info(self) -> dict:
+        step = len(self._enroll_samples)
+        prompt = ENROLL_PROMPTS[step] if (self._enrolling and step < len(ENROLL_PROMPTS)) else ""
+        return {
+            **self.voiceprint.status_dict(),
+            "owner_only": bool(self.settings.get("owner_only", True)),
+            "strictness": str(self.settings.get("owner_strictness", "medium")),
+            "enrolling": self._enrolling,
+            "enroll_step": step,
+            "enroll_total": len(ENROLL_PROMPTS),
+            "enroll_prompt": prompt,
+            "last_verify": self._last_verify,
+        }
+
+    async def start_voice_enrollment(self) -> dict:
+        self._enrolling = True
+        self._enroll_samples = []
+        prompt = ENROLL_PROMPTS[0]
+        msg = f"Mẫu 1/{len(ENROLL_PROMPTS)} · Đọc: {prompt}"
+        await self.broadcast({"t": "said", "text": "Bắt đầu học giọng chủ nhân"})
+        await self.broadcast({"t": "result", "ok": True, "lines": [msg], "summary": "Học giọng 1/3"})
+        self._spawn(self._speak("Dạ, Mimi bắt đầu học giọng của anh nhé! Anh đọc to rõ câu thứ nhất giúp Mimi nha."))
+        return self.voiceprint_info()
+
+    async def cancel_voice_enrollment(self) -> dict:
+        self._enrolling = False
+        self._enroll_samples = []
+        await self.broadcast({"t": "result", "ok": True, "lines": ["Đã hủy học giọng"], "summary": "Đã hủy"})
+        return self.voiceprint_info()
+
+    async def clear_voiceprint(self) -> dict:
+        self._enrolling = False
+        self._enroll_samples = []
+        self._last_verify = {}
+        self.voiceprint.clear()
+        await self.broadcast({"t": "result", "ok": True, "lines": ["Đã xóa mẫu giọng chủ nhân"], "summary": "Đã xóa mẫu giọng"})
+        return self.voiceprint_info()
 
     async def send_state(self) -> None:
         for c in list(self.clients):
@@ -621,6 +677,9 @@ class Hub:
                 else:
                     text = "Mimi đang nhớ " + "; ".join(rules[:5])
                 return Outcome(True, text, speak=text)
+            if name == "start_voice_enroll":
+                await self.start_voice_enrollment()
+                return Outcome(True, f"Bắt đầu học giọng · Mẫu 1/{len(ENROLL_PROMPTS)}: {ENROLL_PROMPTS[0]}")
             if name == "set_reminder":
                 delay = float(args.get("delay_seconds") or 0)
                 item = self.timers.add_reminder(str(args.get("label", "")), delay)
@@ -701,6 +760,11 @@ class Hub:
         from .tiles import local_appdata
 
         base = local_appdata(self.local_app)
+        use_owner_ref = (
+            bool(self.settings.get("owner_only", True))
+            and self.voiceprint.enrolled
+            and not (countdown or alarm_active)
+        )
         return PromptContext(
             wake=list(self.settings["wake"]),
             tiles=self.tiles.client_view(),
@@ -712,6 +776,7 @@ class Hub:
             active_window=str(self.metrics.get("active") or ""),
             now_playing=str(self.metrics.get("now_playing") or ""),
             output_device=str(self.metrics.get("output_device") or ""),
+            owner_voice_b64=self.voiceprint.owner_wav_b64 if use_owner_ref else None,
             locked=self.locked,
             followup=time.monotonic() < self.followup_until,
             free_listen=self.free_listen or forced_free,
@@ -719,7 +784,46 @@ class Hub:
             alarm_active=alarm_active,
         )
 
+    async def _handle_enroll_clip(self, pcm: bytes) -> None:
+        feat = await asyncio.to_thread(extract_features, pcm)
+        step = len(self._enroll_samples)
+        if feat is None or feat.duration_s < 0.7 or feat.speech_band_ratio < 0.35:
+            prompt = ENROLL_PROMPTS[min(step, len(ENROLL_PROMPTS) - 1)]
+            msg = f"Nghe chưa rõ, anh đọc lại mẫu {step + 1}/{len(ENROLL_PROMPTS)}: {prompt}"
+            await self.broadcast({"t": "result", "ok": False, "lines": [msg], "summary": "Đọc lại nhé"})
+            self._spawn(self._speak("Ủa hơi nhỏ hoặc ngắn quá, anh đọc lại câu này rõ hơn giúp Mimi nha!"))
+            await self.set_status("idle")
+            return
+        self._enroll_samples.append(pcm)
+        done = len(self._enroll_samples)
+        total = len(ENROLL_PROMPTS)
+        if done < total:
+            nxt = ENROLL_PROMPTS[done]
+            msg = f"Mẫu {done + 1}/{total} · Đọc: {nxt}"
+            await self.broadcast({"t": "said", "text": f"Đã thu mẫu giọng {done}/{total}"})
+            await self.broadcast({"t": "result", "ok": True, "lines": [msg], "summary": f"Học giọng {done + 1}/{total}"})
+            self._spawn(self._speak(f"Dạ, Mimi thu xong mẫu {done} rồi nè! Anh đọc tiếp câu thứ {done + 1} nhé."))
+            await self.set_status("idle")
+            return
+        try:
+            await asyncio.to_thread(self.voiceprint.save_enrollment, list(self._enroll_samples))
+        finally:
+            self._enrolling = False
+            self._enroll_samples = []
+        self.settings["owner_only"] = True
+        write_json(self.paths.settings, self.settings)
+        reply = "Xong hết 3 mẫu rồi ạ! Từ giờ Mimi chỉ nghe riêng giọng của anh thôi, nhạc hay giọng khác Mimi bỏ qua hết nha!"
+        self._record("voice", "Học giọng chủ nhân", "Đã học xong 3 mẫu giọng", True)
+        await self.broadcast({"t": "said", "text": "Đã học xong giọng chủ nhân (3/3)"})
+        await self.broadcast({"t": "result", "ok": True, "lines": [reply], "summary": "Đã học giọng xong"})
+        self._spawn(self._speak(reply))
+        await self.set_status("done")
+
     async def handle_utterance(self, pcm: bytes) -> None:
+        if self._enrolling:
+            async with self._proc_lock:
+                await self._handle_enroll_clip(pcm)
+            return
         if self.ai is None:
             return
         # Drop background noise clips if AI is already busy processing a command
@@ -738,6 +842,27 @@ class Hub:
         counting = self.power.active
         alarm_on = bool(self.alarms)
         forced_free = time.monotonic() < self.listen_now_until
+
+        # Layer 1: Local pure-NumPy music gate + owner voiceprint check (~8ms, 0 API cost)
+        if not (counting or alarm_on):
+            vr = await asyncio.to_thread(
+                self.voiceprint.verify,
+                pcm,
+                owner_only=bool(self.settings.get("owner_only", True)),
+                strictness=str(self.settings.get("owner_strictness", "medium")),
+            )
+            self._last_verify = {
+                "at": datetime.now().strftime("%H:%M:%S"),
+                "accepted": vr.accepted,
+                "score": round(vr.score, 2),
+                "reason": vr.reason,
+                "is_music": vr.is_music,
+            }
+            if not vr.accepted:
+                log.info("voiceprint blocked: %s", vr.reason)
+                await self.set_status("idle")
+                return
+
         await self.set_status("thinking")
         res: AIResult = await self.ai.process(pcm_to_wav(pcm), self._context(counting, alarm_on, forced_free))  # type: ignore[union-attr]
         if res.transcript.strip():

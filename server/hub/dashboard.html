@@ -114,6 +114,33 @@ th{border-top:0;color:var(--t3);font-size:12px}
   </div>
 
   <section class="card">
+    <h2>Học giọng chủ nhân (Chỉ nghe giọng của bạn, chặn nhạc & người khác)</h2>
+    <div class="row" style="justify-content:space-between">
+      <div id="vp-status" class="muted">Đang tải...</div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="owner-cb" style="min-height:auto"> Chỉ nghe giọng của tôi
+        </label>
+        <select id="strict-sel" title="Độ chặt lọc giọng">
+          <option value="relaxed">Thoáng (dễ nhận)</option>
+          <option value="medium">Vừa (khuyên dùng)</option>
+          <option value="strict">Chặt (chống nhiễu tối đa)</option>
+        </select>
+      </div>
+    </div>
+    <div id="vp-enroll-box" style="display:none;padding:12px 14px;border-radius:10px;background:rgba(82,224,143,.1);border:1px solid rgba(82,224,143,.35)">
+      <div id="vp-step" style="font-size:12px;color:var(--accent);margin-bottom:4px"></div>
+      <div id="vp-prompt" style="font-size:15px;font-weight:500;color:var(--t1)"></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="vp-start">Học giọng của tôi (3 câu trên mic điện thoại)</button>
+      <button id="vp-cancel" style="display:none">Hủy học</button>
+      <button class="danger" id="vp-clear">Xóa mẫu giọng</button>
+      <span id="vp-last" class="muted" style="margin-left:auto"></span>
+    </div>
+  </section>
+
+  <section class="card">
     <h2>Trí nhớ dài hạn của Mimi</h2>
     <div class="row">
       <input id="mem-in" placeholder="Dặn Mimi nhớ vĩnh viễn (vd: Mở YouTube luôn dùng Cốc Cốc)" style="flex:1">
@@ -155,7 +182,23 @@ async function load(init=false){
     const vs = state.voices || [];
     $('voice-sel').innerHTML = vs.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
     if(state.settings.tts_voice) $('voice-sel').value = state.settings.tts_voice;
+    $('owner-cb').checked = state.settings.owner_only !== false;
+    $('strict-sel').value = state.settings.owner_strictness || 'medium';
   }
+  const vp = state.voiceprint || {};
+  $('vp-status').innerHTML = vp.enrolled
+    ? `<span class="dot on"></span><b style="color:var(--t1)">Đã học giọng (${vp.sample_count} mẫu${vp.pitch_hz ? ' · ' + vp.pitch_hz + 'Hz' : ''})</b> · Cập nhật ${vp.updated_at || ''}`
+    : `<span class="dot"></span>Chưa học giọng — bấm nút bên dưới rồi đọc 3 câu vào điện thoại`;
+  $('vp-enroll-box').style.display = vp.enrolling ? 'block' : 'none';
+  $('vp-cancel').style.display = vp.enrolling ? 'inline-block' : 'none';
+  if(vp.enrolling){
+    $('vp-step').textContent = `Mẫu ${(vp.enroll_step||0)+1}/${vp.enroll_total||3} — Hãy đọc to, tự nhiên vào micro điện thoại:`;
+    $('vp-prompt').textContent = `“${vp.enroll_prompt || ''}”`;
+  }
+  const lv = vp.last_verify || {};
+  $('vp-last').innerHTML = lv.at
+    ? `Lần nghe ${lv.at}: <span class="${lv.accepted?'ok':'err'}">${lv.reason}</span>`
+    : '';
   const appTiles = (state.tiles||[]).filter(t => t.group !== 'power' && t.kind !== 'power');
   $('tile-list').innerHTML = appTiles.map(t => `
     <div class="tile-item">
@@ -171,6 +214,25 @@ async function load(init=false){
   $('hist-body').innerHTML = (state.history||[]).map(h => `
     <tr><td class="num">${h.at}</td><td>${h.source}</td><td>${h.text}</td><td class="${h.ok?'ok':'err'}">${h.result}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có lệnh nào</td></tr>';
 }
+$('owner-cb').onchange = $('strict-sel').onchange = async () => {
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    owner_only: $('owner-cb').checked,
+    owner_strictness: $('strict-sel').value,
+  })});
+  toast('Đã cập nhật bộ lọc giọng chủ nhân'); load();
+};
+$('vp-start').onclick = async () => {
+  await fetch('/api/voiceprint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})});
+  toast('Hãy đọc câu hiện trên màn hình vào điện thoại'); load();
+};
+$('vp-cancel').onclick = async () => {
+  await fetch('/api/voiceprint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel'})});
+  toast('Đã hủy học giọng'); load();
+};
+$('vp-clear').onclick = async () => {
+  await fetch('/api/voiceprint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clear'})});
+  toast('Đã xóa mẫu giọng'); load();
+};
 $('save-set').onclick = async () => {
   const wake = $('wake-in').value.split(',').map(s=>s.trim()).filter(Boolean);
   await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({

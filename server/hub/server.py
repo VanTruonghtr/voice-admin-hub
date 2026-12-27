@@ -126,6 +126,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
                 "settings": hub.settings,
                 "voices": VOICE_PRESETS,
                 "memories": hub.memory.list(),
+                "voiceprint": hub.voiceprint_info(),
                 "tiles": hub.tiles.tiles,
                 "reminders": hub.timers.reminders_public(),
                 "history": list(hub.history),
@@ -187,6 +188,24 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
         except ValueError as e:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
 
+    async def handle_voiceprint(request: web.Request) -> web.Response:
+        if not _is_loopback(request):
+            return web.Response(status=403, text="Localhost only")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        action = str(body.get("action", "start"))
+        if action == "start":
+            info = await hub.start_voice_enrollment()
+        elif action == "cancel":
+            info = await hub.cancel_voice_enrollment()
+        elif action == "clear":
+            info = await hub.clear_voiceprint()
+        else:
+            return web.json_response({"ok": False, "error": "Unknown action"}, status=400)
+        return web.json_response({"ok": True, "voiceprint": info})
+
     async def on_startup(app_inst: web.Application) -> None:
         await hub.start()
         if enable_discovery:
@@ -212,6 +231,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
     app.router.add_post("/api/settings", handle_update_settings)
     app.router.add_post("/api/test_voice", handle_test_voice)
     app.router.add_post("/api/memory", handle_memory)
+    app.router.add_post("/api/voiceprint", handle_voiceprint)
     app.router.add_post("/api/tiles", handle_save_tiles)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)

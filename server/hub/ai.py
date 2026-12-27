@@ -23,6 +23,7 @@ class PromptContext:
     active_window: str = ""
     now_playing: str = ""
     output_device: str = ""
+    owner_voice_b64: str | None = None
     locked: bool = False
     followup: bool = False
     free_listen: bool = False
@@ -128,6 +129,7 @@ TOOLS = [
     _fn("forget_instruction", "Delete a remembered rule from Mimi's long-term memory by keyword or 'all'.",
         {"keyword": S}, ["keyword"]),
     _fn("list_memories", "List all permanent rules and preferences Mimi currently remembers."),
+    _fn("start_voice_enroll", "Start interactive 3-sentence voice enrollment so Mimi learns the owner's voice and ignores music/other people."),
 ]
 
 
@@ -168,8 +170,9 @@ Từ đánh thức: {", ".join(ctx.wake)}. {follow}
 Thời điểm hiện tại: {ctx.now}. Máy đang {"KHÓA" if ctx.locked else "mở khóa"}.
 
 Quy tắc BẮT BUỘC:
-1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn (transcript), wake_word_heard, và câu nói phản hồi của {name} trong trường reply. Nếu âm thanh chỉ là im lặng, tiếng gõ phím, tiếng quạt hoặc tạp âm không rõ lời, đặt transcript="", wake_word_heard=false, reply="", KHÔNG gọi hàm nào khác.
-2. Nếu wake_word_heard=false, đặt reply="" và KHÔNG gọi hàm hành động nào.
+1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn (transcript), wake_word_heard, và câu nói phản hồi của {name} trong trường reply. Nếu âm thanh chỉ là im lặng, tiếng gõ phím, tiếng quạt, tiếng nhạc, lời bài hát, tiếng video YouTube/TV hoặc tạp âm không phải người dùng nói trực tiếp với {name}, đặt transcript="", wake_word_heard=false, reply="", KHÔNG gọi hàm nào khác.
+2. NẾU CÓ ĐOẠN ÂM THANH 1 LÀ GIỌNG MẪU CHỦ NHÂN: So sánh thật kỹ chất giọng (âm sắc, độ trầm bổng, cách phát âm) giữa đoạn 1 (Chủ nhân) và đoạn 2 (Âm thanh mới). CHỈ đặt wake_word_heard=true khi đoạn 2 CHẮC CHẮN là CHÍNH GIỌNG CHỦ NHÂN nói trực tiếp vào micro. Nếu đoạn 2 là giọng người khác (người thân, YouTuber, ca sĩ, MC, tiếng từ loa máy tính/nhạc nền), BẮT BUỘC đặt transcript="", wake_word_heard=false, reply="" và KHÔNG gọi hàm nào!
+3. Nếu wake_word_heard=false, đặt reply="" và KHÔNG gọi hàm hành động nào.
 3. GHI NHỚ & TỰ HỌC LÂU DÀI (RẤT QUAN TRỌNG):
    - Bất cứ khi nào anh hướng dẫn, sửa lỗi, giải thích cách làm hoặc đặt thói quen (ví dụ: "mở cài đặt là bấm Win+I", "từ giờ xem YouTube hay nghe nhạc đều mở trên Cốc Cốc", "khi anh nói mở việc thì mở Antigravity với Chrome Văn Trường", "tên anh là Trường"): PHẢI gọi `remember_instruction` để lưu vào trí nhớ dài hạn, ĐỒNG THỜI thực hiện luôn hành động đó nếu anh đang cần làm ngay!
    - LUÔN KIỂM TRA VÀ TUÂN THỦ 100% mục "Trí nhớ dài hạn của {name}" bên dưới trước khi chọn hàm hay trình duyệt! Ví dụ nếu trí nhớ dặn mở YouTube bằng Cốc Cốc thì khi gọi search_youtube/open_url PHẢI truyền browser="coccoc".
@@ -248,12 +251,22 @@ class GeminiProvider:
 
     def _call(self, wav: bytes, ctx: PromptContext) -> Any:
         tools = [REPORT_SPEECH] if (ctx.countdown or ctx.alarm_active) else [REPORT_SPEECH, *TOOLS]
+        wav_b64 = base64.b64encode(wav).decode("ascii")
+        if ctx.owner_voice_b64 and not (ctx.countdown or ctx.alarm_active):
+            inp = [
+                {"type": "text", "text": "Đoạn âm thanh 1 là GIỌNG MẪU CỦA CHỦ NHÂN:"},
+                {"type": "audio", "data": ctx.owner_voice_b64, "mime_type": "audio/wav"},
+                {"type": "text", "text": "Đoạn âm thanh 2 là âm thanh vừa thu được (CHỈ xử lý nếu đúng giọng chủ nhân nói trực tiếp; bỏ qua nếu là nhạc, video YouTube hoặc giọng người khác):"},
+                {"type": "audio", "data": wav_b64, "mime_type": "audio/wav"},
+            ]
+        else:
+            inp = [
+                {"type": "audio", "data": wav_b64, "mime_type": "audio/wav"},
+                {"type": "text", "text": "Xử lý đoạn âm thanh này (bỏ qua nếu chỉ là tiếng nhạc/video/tạp âm)."},
+            ]
         return self.client.interactions.create(
             model=self.model,
-            input=[
-                {"type": "audio", "data": base64.b64encode(wav).decode("ascii"), "mime_type": "audio/wav"},
-                {"type": "text", "text": "Xử lý đoạn âm thanh này."},
-            ],
+            input=inp,
             system_instruction=build_system_prompt(ctx),
             tools=tools,
             generation_config={"thinking_level": "low"},

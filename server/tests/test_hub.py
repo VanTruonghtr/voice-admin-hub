@@ -238,10 +238,10 @@ def test_ws_direct_connect_and_dashboard_e2e(tmp_path: Path) -> None:
                 await ws.send_json({"t": "listen_now"})
                 await ws.receive_json(timeout=2)  # state: listening
                 chunk = 640
-                loud = (np.sin(np.linspace(0, 20, chunk)) * 8000).astype("<i2").tobytes()
+                voice_pcm = _synth_voice(145.0, (580.0, 1550.0), 0.6)
                 quiet = (np.zeros(chunk, dtype="<i2")).tobytes()
-                for _ in range(10):
-                    await ws.send_bytes(loud)
+                for off in range(0, len(voice_pcm), chunk * 2):
+                    await ws.send_bytes(voice_pcm[off : off + chunk * 2])
                 for _ in range(30):
                     await ws.send_bytes(quiet)
 
@@ -303,7 +303,7 @@ def test_mimi_clarification_memory_and_voice_reply(tmp_path: Path) -> None:
         await hub.start()
         try:
             await hub.add_client(Client(DummyWS(), hub.new_vad()))
-            pcm = (np.sin(np.linspace(0, 20, 6400)) * 5000).astype("<i2").tobytes()
+            pcm = _synth_voice(140.0, (560.0, 1500.0), 1.0)
             # Turn 1: ambiguous command -> Mimi asks back
             await hub.handle_utterance(pcm)
             await asyncio.sleep(0.05)
@@ -350,5 +350,62 @@ def test_mimi_long_term_memory_persists_and_injects(tmp_path: Path) -> None:
         out_forget = await hub2.execute_tool("forget_instruction", {"keyword": "Cốc Cốc"})
         assert out_forget.ok
         assert hub2.memory.list() == []
+
+    asyncio.run(run())
+
+
+def _synth_voice(f0: float, formants: tuple[float, float], seconds: float = 1.6) -> bytes:
+    """Synthesize syllabic speech-like PCM with a specific pitch & formant profile."""
+    sr = 16000
+    t = np.arange(int(sr * seconds)) / sr
+    # Syllabic amplitude envelope (~4 Hz syllables with pauses)
+    env = np.maximum(0.0, np.sin(2 * np.pi * 3.8 * t)) ** 1.5
+    sig = (
+        0.55 * np.sin(2 * np.pi * f0 * t)
+        + 0.35 * np.sin(2 * np.pi * formants[0] * t)
+        + 0.25 * np.sin(2 * np.pi * formants[1] * t)
+        + 0.15 * np.sin(2 * np.pi * (f0 * 2) * t)
+    ) * env
+    return (sig * 9000).astype("<i2").tobytes()
+
+
+def test_voiceprint_enroll_blocks_music_and_strangers(tmp_path: Path) -> None:
+    async def run() -> None:
+        local = _make_local_app(tmp_path)
+        owner_1 = _synth_voice(125.0, (520.0, 1450.0), 1.6)
+        owner_2 = _synth_voice(128.0, (540.0, 1480.0), 1.7)
+        owner_3 = _synth_voice(122.0, (510.0, 1430.0), 1.6)
+        owner_test = _synth_voice(126.0, (530.0, 1460.0), 1.5)
+        stranger_female = _synth_voice(275.0, (920.0, 2650.0), 1.6)
+        # Flat continuous white noise / music bed
+        rng = np.random.default_rng(42)
+        flat_noise = (rng.normal(0, 3000, int(16000 * 2.5))).clip(-32000, 32000).astype("<i2").tobytes()
+
+        hub = Hub(Paths(tmp_path), ai=None, dry_run=True, lock_check=lambda: False, local_app=local)
+        await hub.start()
+        try:
+            await hub.start_voice_enrollment()
+            assert hub.voiceprint_info()["enrolling"] is True
+            for clip in (owner_1, owner_2, owner_3):
+                await hub.handle_utterance(clip)
+            info = hub.voiceprint_info()
+            assert info["enrolling"] is False
+            assert info["enrolled"] is True
+            assert info["sample_count"] == 3
+            assert info["has_reference_wav"] is True
+
+            # Verify owner passes, stranger & noise blocked locally
+            r_owner = hub.voiceprint.verify(owner_test, owner_only=True, strictness="medium")
+            assert r_owner.accepted, r_owner.reason
+            r_stranger = hub.voiceprint.verify(stranger_female, owner_only=True, strictness="medium")
+            assert not r_stranger.accepted, r_stranger.reason
+            r_noise = hub.voiceprint.verify(flat_noise, owner_only=True, strictness="medium")
+            assert not r_noise.accepted and r_noise.is_music, r_noise.reason
+
+            # PromptContext receives owner_voice_b64 for Layer-2 Gemini verification
+            ctx = hub._context(False, False, True)
+            assert ctx.owner_voice_b64 is not None and len(ctx.owner_voice_b64) > 1000
+        finally:
+            await hub.close()
 
     asyncio.run(run())

@@ -3,6 +3,8 @@ config/secrets.env
 config/paired_devices.json
 config/timers.json
 config/memory.json
+config/voiceprint.json
+config/owner_voice.wav
 config/shortcuts.json
 config/settings.json
 logs/
