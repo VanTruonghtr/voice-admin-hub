@@ -114,6 +114,15 @@ th{border-top:0;color:var(--t3);font-size:12px}
   </div>
 
   <section class="card">
+    <h2>Trí nhớ dài hạn của Mimi</h2>
+    <div class="row">
+      <input id="mem-in" placeholder="Dặn Mimi nhớ vĩnh viễn (vd: Mở YouTube luôn dùng Cốc Cốc)" style="flex:1">
+      <button class="primary" id="add-mem">Dạy Mimi</button>
+    </div>
+    <div class="tile-list" id="mem-list"></div>
+  </section>
+
+  <section class="card">
     <h2>Nhật ký gần đây</h2>
     <table>
       <thead><tr><th style="width:90px">Giờ</th><th style="width:76px">Nguồn</th><th>Yêu cầu</th><th>Kết quả</th></tr></thead>
@@ -153,6 +162,12 @@ async function load(init=false){
       <div><div>${t.label}</div><div class="meta mono">${t.kind} · ${t.url||t.path||t.browser||(t.steps||[]).join('+')||t.command||''}</div></div>
       <button class="danger" onclick="delTile('${t.id}')">Xóa</button>
     </div>`).join('');
+  const mems = state.memories || [];
+  $('mem-list').innerHTML = mems.map(m => `
+    <div class="tile-item">
+      <div><div>${m.rule}</div><div class="meta mono">${m.at||''}</div></div>
+      <button class="danger" onclick="delMem('${m.id}')">Quên</button>
+    </div>`).join('') || '<div class="muted">Chưa có ghi nhớ riêng — bạn có thể dặn trực tiếp bằng giọng nói hoặc nhập ở trên.</div>';
   $('hist-body').innerHTML = (state.history||[]).map(h => `
     <tr><td class="num">${h.at}</td><td>${h.source}</td><td>${h.text}</td><td class="${h.ok?'ok':'err'}">${h.result}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có lệnh nào</td></tr>';
 }
@@ -195,6 +210,16 @@ async function delTile(id){
   const tiles = state.tiles.filter(t=>t.id!==id);
   await fetch('/api/tiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tiles})});
   toast('Đã xóa nút'); load();
+}
+$('add-mem').onclick = async () => {
+  const rule = $('mem-in').value.trim();
+  if(!rule){ toast('Nhập nội dung muốn dạy Mimi'); return; }
+  await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'add',rule})});
+  $('mem-in').value=''; toast('Mimi đã ghi nhớ lâu dài!'); load();
+};
+async function delMem(id){
+  await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id})});
+  toast('Mimi đã quên quy tắc này'); load();
 }
 load(true); setInterval(()=>load(false), 3000);
 </script>

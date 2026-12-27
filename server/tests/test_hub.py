@@ -321,3 +321,29 @@ def test_mimi_clarification_memory_and_voice_reply(tmp_path: Path) -> None:
             await hub.close()
 
     asyncio.run(run())
+
+
+def test_mimi_long_term_memory_persists_and_injects(tmp_path: Path) -> None:
+    async def run() -> None:
+        local = _make_local_app(tmp_path)
+        hub1 = Hub(Paths(tmp_path), ai=None, dry_run=True, lock_check=lambda: False, local_app=local)
+        await hub1.start()
+        try:
+            out = await hub1.execute_tool("remember_instruction", {"rule": "Mở YouTube luôn dùng Cốc Cốc"})
+            assert out.ok
+            out2 = await hub1.execute_tool("open_admin_tool", {"tool": "settings"})
+            assert out2.ok and "Cài đặt" in out2.line
+        finally:
+            await hub1.close()
+
+        # Reload fresh Hub -> memory persists on disk and appears in PromptContext
+        hub2 = Hub(Paths(tmp_path), ai=None, dry_run=True, lock_check=lambda: False, local_app=local)
+        ctx = hub2._context(False, False, True)
+        assert any("Cốc Cốc" in m for m in ctx.memories)
+        out_list = await hub2.execute_tool("list_memories", {})
+        assert out_list.ok and "Cốc Cốc" in (out_list.speak or "")
+        out_forget = await hub2.execute_tool("forget_instruction", {"keyword": "Cốc Cốc"})
+        assert out_forget.ok
+        assert hub2.memory.list() == []
+
+    asyncio.run(run())

@@ -125,6 +125,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
                 "devices": devices,
                 "settings": hub.settings,
                 "voices": VOICE_PRESETS,
+                "memories": hub.memory.list(),
                 "tiles": hub.tiles.tiles,
                 "reminders": hub.timers.reminders_public(),
                 "history": list(hub.history),
@@ -169,6 +170,23 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
             await hub.broadcast({"t": "speak", "text": sample, "audio_b64": audio_b64, "mime": "audio/mpeg"})
         return web.json_response({"ok": bool(audio_b64), "voice": voice, "audio_b64": audio_b64, "mime": "audio/mpeg"})
 
+    async def handle_memory(request: web.Request) -> web.Response:
+        if not _is_loopback(request):
+            return web.Response(status=403, text="Localhost only")
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "Invalid JSON"}, status=400)
+        action = str(body.get("action", "add"))
+        if action == "delete":
+            ok = hub.memory.remove_by_id(str(body.get("id", "")))
+            return web.json_response({"ok": ok, "memories": hub.memory.list()})
+        try:
+            item = hub.memory.add(str(body.get("rule", "")))
+            return web.json_response({"ok": True, "item": item, "memories": hub.memory.list()})
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+
     async def on_startup(app_inst: web.Application) -> None:
         await hub.start()
         if enable_discovery:
@@ -193,6 +211,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
     app.router.add_get("/api/status", handle_status_api)
     app.router.add_post("/api/settings", handle_update_settings)
     app.router.add_post("/api/test_voice", handle_test_voice)
+    app.router.add_post("/api/memory", handle_memory)
     app.router.add_post("/api/tiles", handle_save_tiles)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)

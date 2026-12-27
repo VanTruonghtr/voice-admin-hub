@@ -17,6 +17,7 @@ from .actions import ALLOWED_TOOLS, ActionError, Actions, collect_metrics
 from .ai import AIProvider, AIResult, PromptContext
 from .config import CANCEL_WORDS, DISMISS_WORDS, Paths, load_settings
 from .lockstate import is_locked
+from .memory import MemoryStore
 from .pairing import PairingManager
 from .power import PowerManager, SystemOps
 from .tiles import TileStore, read_profiles
@@ -120,13 +121,14 @@ class Hub:
         self.alarms: dict[str, str] = {}
         self.metrics: dict = {"cpu": 0, "ram": 0, "bat": None, "charging": False}
         self.history: deque[dict] = deque(maxlen=40)
-        self._dialog: deque[tuple[float, str, str]] = deque(maxlen=8)
+        self._dialog: deque[tuple[float, str, str]] = deque(maxlen=20)
         self._tasks: set[asyncio.Task] = set()
         self._idle_handle: asyncio.TimerHandle | None = None
         self._proc_lock = asyncio.Lock()
         self.host = socket.gethostname()
 
         self.pairing = PairingManager(paths.paired, on_pin=on_pin)
+        self.memory = MemoryStore(paths.memory)
         self.tiles = TileStore(paths.shortcuts, local_app)
         self.actions = Actions(dry_run, local_app)
         self.ops = SystemOps(dry_run)
@@ -277,11 +279,11 @@ class Hub:
     def _push_dialog(self, role: str, text: str) -> None:
         cleaned = (text or "").strip()
         if cleaned:
-            self._dialog.append((time.monotonic(), role, cleaned[:240]))
+            self._dialog.append((time.monotonic(), role, cleaned[:320]))
 
     def _recent_dialog(self) -> list[tuple[str, str]]:
-        cutoff = time.monotonic() - 90.0
-        return [(role, txt) for ts, role, txt in self._dialog if ts >= cutoff][-6:]
+        cutoff = time.monotonic() - 900.0
+        return [(role, txt) for ts, role, txt in self._dialog if ts >= cutoff][-12:]
 
     async def send_state(self) -> None:
         for c in list(self.clients):
@@ -593,6 +595,22 @@ class Hub:
                 return Outcome(True, self.actions.close_app(args.get("name", "")))
             if name == "open_admin_tool":
                 return Outcome(True, self.actions.open_admin_tool(str(args.get("tool", ""))), "open")
+            if name == "remember_instruction":
+                rule = str(args.get("rule", "")).strip()
+                item = self.memory.add(rule)
+                return Outcome(True, f"Đã ghi nhớ: {item['rule']}")
+            if name == "forget_instruction":
+                removed = self.memory.forget_matching(str(args.get("keyword", "")))
+                if not removed:
+                    return Outcome(False, "Mimi không thấy quy tắc nào khớp để xóa")
+                return Outcome(True, f"Đã quên {len(removed)} quy tắc")
+            if name == "list_memories":
+                rules = self.memory.prompt_lines()
+                if not rules:
+                    text = "Mimi chưa có ghi nhớ riêng nào, anh cứ dặn Mimi nhé"
+                else:
+                    text = "Mimi đang nhớ " + "; ".join(rules[:5])
+                return Outcome(True, text, speak=text)
             if name == "set_reminder":
                 delay = float(args.get("delay_seconds") or 0)
                 item = self.timers.add_reminder(str(args.get("label", "")), delay)
@@ -680,6 +698,10 @@ class Hub:
             now=datetime.now().strftime("%A %Y-%m-%d %H:%M:%S"),
             assistant_name=str(self.settings.get("assistant_name", "Mimi")),
             recent_turns=self._recent_dialog(),
+            memories=self.memory.prompt_lines(),
+            active_window=str(self.metrics.get("active") or ""),
+            now_playing=str(self.metrics.get("now_playing") or ""),
+            output_device=str(self.metrics.get("output_device") or ""),
             locked=self.locked,
             followup=time.monotonic() < self.followup_until,
             free_listen=self.free_listen or forced_free,
@@ -771,8 +793,9 @@ class Hub:
             else:
                 speak = res.answer or _cute_confirm(outcomes)
             shown_lines = [speak] if (ok and (factual or res.answer)) else lines
+            act_note = ", ".join(f"{c.name}({c.args})->{'OK' if o.ok else 'LỖI:' + o.line}" for c, o in zip(res.calls, outcomes))
             self._record("voice", res.transcript, speak, ok)
-            self._push_dialog("mimi", speak)
+            self._push_dialog("mimi", f"[{act_note}] {speak}")
             await self.broadcast({"t": "result", "ok": ok, "lines": shown_lines, "summary": summary})
             self.followup_until = time.monotonic() + float(self.settings["followup_seconds"])
             self._spawn(self._speak(speak))

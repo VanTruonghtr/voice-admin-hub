@@ -66,6 +66,10 @@ class Paths:
         return self.config / "timers.json"
 
     @property
+    def memory(self) -> Path:
+        return self.config / "memory.json"
+
+    @property
     def secrets(self) -> Path:
         return self.config / "secrets.env"
 
