@@ -16,7 +16,7 @@ DEFAULT_SETTINGS = {
     "direct_connect": True,
     "model": "gemini-3.5-flash-lite",
     "wake": ["trợ lý", "jarvis"],
-    "free_listen": False,
+    "free_listen": True,
     "countdown_seconds": 8,
     "followup_seconds": 15,
     "silence_seconds": 0.8,

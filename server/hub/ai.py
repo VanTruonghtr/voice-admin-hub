@@ -113,7 +113,12 @@ def build_system_prompt(ctx: PromptContext) -> str:
         f"- {b}: " + ", ".join(f"{p['name']} ({p['dir']})" for p in ps) for b, ps in ctx.profiles.items() if ps
     ) or "(không có)"
     if ctx.free_listen:
-        follow = "Đang ở chế độ NGHE TỰ DO (hoặc bấm nói ngay): KHÔNG cần từ đánh thức, luôn đặt wake_word_heard=true nếu có câu nói rõ nghĩa."
+        follow = (
+            "Đang ở chế độ NGHE TỰ DO (hoặc bấm nói ngay): KHÔNG cần từ đánh thức. "
+            "Nếu người nói ra lệnh điều khiển máy tính (mở app, tìm web/YouTube, chỉnh âm lượng, độ sáng, cửa sổ, chụp màn hình, tắt/khóa máy, hẹn giờ...) "
+            "hoặc hỏi câu hỏi rõ ràng cho trợ lý, đặt wake_word_heard=true và gọi đúng hàm tương ứng. "
+            "Nếu chỉ là tạp âm, tiếng động nền hoặc câu nói bâng quơ không liên quan, đặt wake_word_heard=false và KHÔNG gọi hàm nào."
+        )
     elif ctx.followup:
         follow = "Đang trong cửa sổ hội thoại tiếp nối: KHÔNG cần từ đánh thức, coi wake_word_heard=true nếu người nói đang nói với trợ lý."
     else:
