@@ -267,7 +267,7 @@ private fun TopGlassBand(
                         }
                     }
                     s.said.isNotBlank() -> Text(s.said, color = C.T1, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    s.status == "thinking" -> Text("Đang xử lý yêu cầu...", color = C.Green, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    s.status == "thinking" -> Text("Mimi đang nghe hiểu...", color = C.Green, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     else -> {
                         val m = s.metrics
                         when (tab) {
@@ -288,8 +288,8 @@ private fun TopGlassBand(
                             HubTab.APPS -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 val hint = when {
                                     !s.mic -> "Micro đang tắt"
-                                    s.freeListen -> "Đang nghe tự do — cứ nói trực tiếp"
-                                    else -> "Nói \u201C${s.wakeWords.firstOrNull() ?: "Trợ lý ơi"}\u201D hoặc bấm Nói ngay"
+                                    s.freeListen -> "Mimi đang nghe nè — cứ nói trực tiếp"
+                                    else -> "Gọi \u201C${s.wakeWords.firstOrNull() ?: "Mimi ơi"}\u201D hoặc bấm Nói ngay"
                                 }
                                 Text(hint, color = C.T1, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val sub = s.reminders.firstOrNull()?.let { "Nhắc việc: ${it.label} lúc ${hhmm(it.at)}" }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "3.0.1",
-  "notes": "Sua triet de loi mat ket noi (chong nghen hang doi WebSocket, giu Wi-Fi on dinh cho Xiaomi) va dong bo voi ban sua loi crash server + tang toc AI phan hoi ~2 giay.",
-  "apkUrl": "https://github.com/VanTruonghtr/voice-admin-hub/releases/download/v3.0.1/VoiceAdmin-v3.0.1-release.apk"
+  "versionCode": 6,
+  "versionName": "3.1.0",
+  "notes": "Ra mat tro ly Mimi: phan hoi giong nu neural tieng Viet de thuong (Hoai My), tu dong hoi nguoc lai khi yeu cau mo ho va nho ngu canh hoi thoai nhieu luot.",
+  "apkUrl": "https://github.com/VanTruonghtr/voice-admin-hub/releases/download/v3.1.0/VoiceAdmin-v3.1.0-release.apk"
 }

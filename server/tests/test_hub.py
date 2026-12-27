@@ -258,3 +258,66 @@ def test_ws_direct_connect_and_dashboard_e2e(tmp_path: Path) -> None:
                 assert seen_said and seen_res
 
     asyncio.run(run())
+
+
+def test_mimi_clarification_memory_and_voice_reply(tmp_path: Path) -> None:
+    from hub.core import Client
+
+    async def run() -> None:
+        local = _make_local_app(tmp_path)
+        seen_ctxs = []
+
+        class SeqAI:
+            def __init__(self) -> None:
+                self.replies = [
+                    AIResult(
+                        transcript="Mimi ơi mở Chrome đi",
+                        wake=True,
+                        calls=[],
+                        answer="Dạ anh muốn Mimi mở Chrome Trường, Văn Trường hay Johnny ạ?",
+                    ),
+                    AIResult(
+                        transcript="Văn Trường đi",
+                        wake=True,
+                        calls=[ToolCall("open_browser_profile", {"browser": "chrome", "profile": "Văn Trường"})],
+                        answer="Dạ, Mimi mở Chrome Văn Trường cho anh liền nè!",
+                    ),
+                ]
+
+            async def process(self, wav: bytes, ctx) -> AIResult:
+                seen_ctxs.append(ctx)
+                return self.replies.pop(0)
+
+            async def inspect_screen(self, png: bytes, question: str) -> str:
+                return "Mimi thấy màn hình ổn rồi nè!"
+
+        hub = Hub(Paths(tmp_path), ai=SeqAI(), dry_run=True, lock_check=lambda: False, local_app=local)
+        msgs: list[dict] = []
+
+        class DummyWS:
+            async def send_str(self, s: str) -> None:
+                import json as _json
+
+                msgs.append(_json.loads(s))
+
+        await hub.start()
+        try:
+            await hub.add_client(Client(DummyWS(), hub.new_vad()))
+            pcm = (np.sin(np.linspace(0, 20, 6400)) * 5000).astype("<i2").tobytes()
+            # Turn 1: ambiguous command -> Mimi asks back
+            await hub.handle_utterance(pcm)
+            await asyncio.sleep(0.05)
+            assert any(m.get("t") == "speak" and "Chrome" in m.get("text", "") for m in msgs)
+            # Turn 2: user answers -> recent_turns carries Turn 1 context, tool runs + Mimi speaks
+            msgs.clear()
+            await hub.handle_utterance(pcm)
+            await asyncio.sleep(0.05)
+            assert len(seen_ctxs) == 2
+            assert seen_ctxs[1].assistant_name == "Mimi"
+            assert any(r == "mimi" and "Chrome" in t for r, t in seen_ctxs[1].recent_turns)
+            assert any(m.get("t") == "speak" and "Mimi mở Chrome Văn Trường" in m.get("text", "") for m in msgs)
+            assert any(a[0] == "launch" and "--profile-directory=Profile 1" in a[1] for a in hub.actions.executed)
+        finally:
+            await hub.close()
+
+    asyncio.run(run())

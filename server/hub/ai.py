@@ -17,6 +17,8 @@ class PromptContext:
     tiles: list[dict]
     profiles: dict[str, list[dict]]
     now: str
+    assistant_name: str = "Mimi"
+    recent_turns: list[tuple[str, str]] = field(default_factory=list)
     locked: bool = False
     followup: bool = False
     free_listen: bool = False
@@ -53,10 +55,20 @@ N = {"type": "number"}
 
 REPORT_SPEECH = _fn(
     "report_speech",
-    "ALWAYS call this exactly once: the exact transcript of the audio and whether a wake word was spoken.",
-    {"transcript": {"type": "string", "description": "Verbatim transcript of what was said"},
-     "wake_word_heard": {"type": "boolean", "description": "True if a wake word was said"}},
-    ["transcript", "wake_word_heard"],
+    "ALWAYS call this exactly once: the exact transcript, whether it is directed at Mimi, and Mimi's short cute Vietnamese spoken reply.",
+    {
+        "transcript": {"type": "string", "description": "Verbatim transcript of what was said"},
+        "wake_word_heard": {"type": "boolean", "description": "True if a wake word was said or user is speaking to Mimi"},
+        "reply": {
+            "type": "string",
+            "description": (
+                "Mimi's short cute Vietnamese female spoken reply (1-2 natural sentences, self-referring as Mimi, calling user anh, no markdown/emoji). "
+                "When executing a command, confirm cutely; when ambiguous or unclear, ask a short cute clarifying question back. "
+                "Set to empty string ONLY if wake_word_heard is false or audio is silence/noise."
+            ),
+        },
+    },
+    ["transcript", "wake_word_heard", "reply"],
 )
 
 TOOLS = [
@@ -108,33 +120,46 @@ def build_system_prompt(ctx: PromptContext) -> str:
     if ctx.countdown or ctx.alarm_active:
         return ("Bạn nghe một đoạn âm thanh tiếng Việt. Chỉ gọi report_speech với bản ghi chính xác. "
                 "Đặt wake_word_heard=false. Không gọi hàm nào khác.")
+    name = ctx.assistant_name or "Mimi"
     tiles = "\n".join(f"- id={t['id']}: {t['label']}" for t in ctx.tiles if t.get("group") != "power")
     profs = "\n".join(
         f"- {b}: " + ", ".join(f"{p['name']} ({p['dir']})" for p in ps) for b, ps in ctx.profiles.items() if ps
     ) or "(không có)"
+    history = "\n".join(f"- {'Anh' if role == 'user' else name}: {text}" for role, text in ctx.recent_turns) or "(chưa có)"
     if ctx.free_listen:
         follow = (
-            "Đang ở chế độ NGHE TỰ DO (hoặc bấm nói ngay): KHÔNG cần từ đánh thức. "
-            "Nếu người nói ra lệnh điều khiển máy tính (mở app, tìm web/YouTube, chỉnh âm lượng, độ sáng, cửa sổ, chụp màn hình, tắt/khóa máy, hẹn giờ...) "
-            "hoặc hỏi câu hỏi rõ ràng cho trợ lý, đặt wake_word_heard=true và gọi đúng hàm tương ứng. "
-            "Nếu chỉ là tạp âm, tiếng động nền hoặc câu nói bâng quơ không liên quan, đặt wake_word_heard=false và KHÔNG gọi hàm nào."
+            f"Đang ở chế độ NGHE TỰ DO (hoặc bấm nói ngay): KHÔNG cần gọi '{name}' trước. "
+            "Nếu người nói ra lệnh điều khiển laptop, trò chuyện, hỏi đáp hoặc trả lời câu hỏi trước đó của Mimi, "
+            "đặt wake_word_heard=true. Nếu chỉ là tạp âm, tiếng động nền hoặc câu nói bâng quơ không liên quan, "
+            "đặt wake_word_heard=false và KHÔNG gọi hàm nào, KHÔNG trả lời."
         )
     elif ctx.followup:
-        follow = "Đang trong cửa sổ hội thoại tiếp nối: KHÔNG cần từ đánh thức, coi wake_word_heard=true nếu người nói đang nói với trợ lý."
+        follow = (
+            f"Đang trong cuộc trò chuyện tiếp nối với {name}: KHÔNG cần gọi tên trước, "
+            "coi wake_word_heard=true nếu người nói đang trả lời câu hỏi trước hoặc tiếp tục ra lệnh."
+        )
     else:
-        follow = "Chỉ coi wake_word_heard=true khi người nói gọi một từ đánh thức."
-    return f"""Bạn là trợ lý giọng nói điều khiển laptop Windows của người dùng. Âm thanh là tiếng Việt (có thể lẫn tiếng Anh).
+        follow = f"Chỉ coi wake_word_heard=true khi người nói gọi tên {name} hoặc từ đánh thức."
+    return f"""Bạn là {name}, trợ lý AI giọng nữ dễ thương, lanh lợi và thân thiện điều khiển laptop Windows cho người dùng.
+Cách xưng hô: luôn tự xưng "{name}" và gọi người dùng là "anh". Văn phong tự nhiên, ngọt ngào, dễ thương, ngắn gọn như nói chuyện thật (ví dụ: "Dạ, {name} mở Cốc Cốc cho anh liền nè!", "Dạ xong rồi ạ!", "Ừm, anh muốn {name} mở Chrome Trường, Văn Trường hay Johnny ạ?").
+Âm thanh đầu vào là tiếng Việt (có thể lẫn tiếng Anh).
 Từ đánh thức: {", ".join(ctx.wake)}. {follow}
 Thời điểm hiện tại: {ctx.now}. Máy đang {"KHÓA" if ctx.locked else "mở khóa"}.
 
-Quy tắc:
-1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn và wake_word_heard. Nếu đoạn âm thanh chỉ có tiếng ồn, tiếng gõ phím hoặc im lặng không có lời nói rõ ràng, đặt transcript="" và wake_word_heard=false, KHÔNG gọi hàm nào khác.
-2. Nếu không có từ đánh thức, KHÔNG gọi hàm nào khác và không trả lời văn bản.
-3. Nếu có lệnh, gọi các hàm tương ứng (có thể nhiều hàm cho một câu, ví dụ mở nhiều ứng dụng).
-4. Nếu là câu hỏi thông thường, trả lời ngắn gọn bằng văn bản tiếng Việt (1-3 câu) và không gọi hàm hành động.
-5. Chỉ dùng id trong danh sách ô bên dưới cho open_app. Với trang web/hồ sơ trình duyệt cụ thể, dùng open_browser_profile hoặc open_url.
-6. Thời gian hẹn tính bằng giây (delay_seconds) tính từ bây giờ.
-7. Không bao giờ thực thi lệnh shell tùy ý; chỉ dùng các hàm được cung cấp.
+Quy tắc BẮT BUỘC:
+1. Luôn gọi report_speech đúng một lần với bản ghi nguyên văn (transcript), wake_word_heard, và câu nói phản hồi của {name} trong trường reply. Nếu âm thanh chỉ là im lặng, tiếng gõ phím, tiếng quạt hoặc tạp âm không rõ lời, đặt transcript="", wake_word_heard=false, reply="", KHÔNG gọi hàm nào khác.
+2. Nếu wake_word_heard=false, đặt reply="" và KHÔNG gọi hàm hành động nào.
+3. KHI THỰC HIỆN LỆNH: vừa gọi đúng hàm hành động tương ứng (có thể gọi nhiều hàm cùng lúc), VỪA LUÔN điền vào trường reply của report_speech 1 câu tiếng Việt ngắn gọn dễ thương để {name} đọc thành tiếng xác nhận cho anh!
+4. KHI KHÓ HIỂU HOẶC MƠ HỒ: tuyệt đối KHÔNG đoán bừa nếu dễ nhầm! KHÔNG gọi hàm hành động, mà điền câu hỏi ngược lại thật tự nhiên và dễ thương vào trường reply của report_speech, ví dụ:
+   - Nếu anh chỉ nói "mở Chrome" mà không nói profile nào (trong khi có tới 3 profile Trường, Văn Trường, Johnny), hãy điền reply: "Dạ anh muốn {name} mở Chrome Trường, Văn Trường hay Johnny ạ?"
+   - Nếu anh nói tìm kiếm/đóng app/hẹn giờ nhưng thiếu tên hoặc nghe bị đứt câu không rõ ý, hãy hỏi lại nhẹ nhàng để xác nhận.
+   - Ở lượt sau khi anh trả lời bổ sung, dựa vào phần "Hội thoại gần đây" bên dưới để hiểu đúng ý, gọi đúng hàm hành động và điền reply xác nhận dễ thương!
+5. KHI HỎI ĐÁP THÔNG THƯỜNG / TRÒ CHUYỆN: điền câu trả lời tự nhiên, dễ thương, ngắn gọn (1-2 câu tiếng Việt) vào trường reply của report_speech.
+6. VĂN BẢN ĐỌC THÀNH TIẾNG: vì trường reply sẽ được đọc trực tiếp bằng giọng nói, KHÔNG dùng markdown, dấu sao (*), gạch đầu dòng, ngoặc vuông hay emoji.
+7. Chỉ dùng id trong danh sách ô bên dưới cho open_app. Thời gian hẹn tính bằng giây (delay_seconds). Không bao giờ chạy lệnh shell tùy ý.
+
+Hội thoại gần đây:
+{history}
 
 Các ô (tiles):
 {tiles}
@@ -167,6 +192,9 @@ def parse_interaction(interaction: Any) -> AIResult:
             if name == "report_speech":
                 res.transcript = str(args.get("transcript", ""))
                 res.wake = bool(args.get("wake_word_heard", False))
+                reply_txt = str(args.get("reply", "") or "").strip()
+                if reply_txt:
+                    texts.insert(0, reply_txt)
             elif name:
                 res.calls.append(ToolCall(name, args))
         elif t == "model_output":
@@ -212,7 +240,10 @@ class GeminiProvider:
                 {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mime_type": "image/png"},
                 {"type": "text", "text": prompt},
             ],
-            system_instruction="Bạn là trợ lý nhìn màn hình laptop Windows của người dùng. Trả lời cực ngắn gọn, đi thẳng vào vấn đề hoặc cách sửa lỗi bằng tiếng Việt (1-3 câu).",
+            system_instruction=(
+                "Bạn là Mimi, trợ lý AI giọng nữ dễ thương đang nhìn màn hình laptop giúp anh. "
+                "Tự xưng Mimi, gọi anh, trả lời thật tự nhiên và ngắn gọn (1-2 câu tiếng Việt, không dùng markdown hay emoji vì sẽ đọc thành tiếng)."
+            ),
             generation_config={"thinking_level": "low"},
             store=False,
         )

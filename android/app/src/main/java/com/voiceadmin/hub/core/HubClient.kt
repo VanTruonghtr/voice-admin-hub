@@ -24,7 +24,7 @@ class HubClient(
     private val listener: Listener,
 ) {
     interface Listener {
-        fun onSpeak(text: String)
+        fun onSpeak(text: String, audioB64: String? = null)
         fun onAlarm(id: String, label: String)
         fun onAlarmEnd()
     }
@@ -250,7 +250,10 @@ class HubClient(
                     }
                 }
             }
-            "speak" -> listener.onSpeak(o.optString("text"))
+            "speak" -> listener.onSpeak(
+                o.optString("text"),
+                o.optString("audio_b64").takeIf { it.isNotBlank() },
+            )
             "countdown" -> {
                 val action = o.optString("action", "")
                 val cd = if (o.isNull("action") || action.isBlank()) null else

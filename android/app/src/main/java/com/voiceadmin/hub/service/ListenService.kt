@@ -123,7 +123,7 @@ class ListenService : Service(), HubClient.Listener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onSpeak(text: String) = speaker.speak(text)
+    override fun onSpeak(text: String, audioB64: String?) = speaker.speak(text, audioB64)
     override fun onAlarm(id: String, label: String) = alarm.start()
     override fun onAlarmEnd() = alarm.stop()
 

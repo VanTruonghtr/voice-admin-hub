@@ -21,6 +21,7 @@ from .pairing import PairingManager
 from .power import PowerManager, SystemOps
 from .tiles import TileStore, read_profiles
 from .timers import TimerManager
+from .tts import synthesize_mimi
 from .util import contains_word, write_json
 from .vad import Vad, pcm_to_wav
 
@@ -49,6 +50,23 @@ class Outcome:
     line: str
     kind: str = ""  # "open" for launches
     speak: str | None = None
+
+
+def _cute_confirm(outcomes: list[Outcome]) -> str:
+    if len(outcomes) == 1:
+        o = outcomes[0]
+        line = o.line.strip()
+        if o.kind == "open":
+            if line.lower().startswith("mở "):
+                return f"Dạ, Mimi {line[0].lower()}{line[1:]} cho anh rồi nè!"
+            return f"Dạ, Mimi mở {line} cho anh rồi nè!"
+        if line.lower().startswith("đã "):
+            return f"Dạ, Mimi {line[0].lower()}{line[1:]} ạ!"
+        return f"Dạ, {line} xong rồi nè anh!"
+    opened = [o.line.strip() for o in outcomes if o.kind == "open"]
+    if opened:
+        return f"Dạ, Mimi đã mở {', '.join(opened)} cho anh rồi nè!"
+    return f"Dạ, Mimi làm xong hết {len(outcomes)} việc cho anh rồi ạ!"
 
 
 class Client:
@@ -102,6 +120,7 @@ class Hub:
         self.alarms: dict[str, str] = {}
         self.metrics: dict = {"cpu": 0, "ram": 0, "bat": None, "charging": False}
         self.history: deque[dict] = deque(maxlen=40)
+        self._dialog: deque[tuple[float, str, str]] = deque(maxlen=8)
         self._tasks: set[asyncio.Task] = set()
         self._idle_handle: asyncio.TimerHandle | None = None
         self._proc_lock = asyncio.Lock()
@@ -204,7 +223,7 @@ class Hub:
 
     # ------------------------------------------------------------ settings update
     async def update_settings(self, patch: dict) -> dict:
-        allowed = {"wake", "free_listen", "direct_connect", "countdown_seconds", "followup_seconds", "model", "vad_min_rms"}
+        allowed = {"assistant_name", "wake", "free_listen", "voice_reply", "direct_connect", "countdown_seconds", "followup_seconds", "model", "vad_min_rms"}
         for k, v in patch.items():
             if k in allowed:
                 self.settings[k] = v
@@ -240,6 +259,27 @@ class Hub:
     async def broadcast(self, msg: dict) -> None:
         for c in list(self.clients):
             await c.send(msg)
+
+    async def _speak(self, text: str | None) -> None:
+        msg = (text or "").strip()
+        if not msg or not self.settings.get("voice_reply", True):
+            return
+        payload: dict[str, object] = {"t": "speak", "text": msg}
+        if not self.dry_run:
+            audio_b64 = await synthesize_mimi(msg)
+            if audio_b64:
+                payload["audio_b64"] = audio_b64
+                payload["mime"] = "audio/mpeg"
+        await self.broadcast(payload)
+
+    def _push_dialog(self, role: str, text: str) -> None:
+        cleaned = (text or "").strip()
+        if cleaned:
+            self._dialog.append((time.monotonic(), role, cleaned[:240]))
+
+    def _recent_dialog(self) -> list[tuple[str, str]]:
+        cutoff = time.monotonic() - 90.0
+        return [(role, txt) for ts, role, txt in self._dialog if ts >= cutoff][-6:]
 
     async def send_state(self) -> None:
         for c in list(self.clients):
@@ -597,8 +637,10 @@ class Hub:
             ans = await self.ai.inspect_screen(png, question)
             self._record("vision", question or "Nhìn màn hình", ans, True)
             await self.broadcast({"t": "said", "text": question or "Nhìn màn hình laptop"})
-            await self.broadcast({"t": "result", "ok": True, "lines": [ans], "summary": "Phân tích màn hình"})
-            await self.broadcast({"t": "speak", "text": ans})
+            await self.broadcast({"t": "result", "ok": True, "lines": [ans], "summary": "Mimi nhìn màn hình"})
+            self._push_dialog("user", question or "Nhìn màn hình laptop")
+            self._push_dialog("mimi", ans)
+            self._spawn(self._speak(ans))
             await self.set_status("done")
         except Exception as e:
             log.exception("vision failed")
@@ -632,6 +674,8 @@ class Hub:
             tiles=self.tiles.client_view(),
             profiles={b: read_profiles(b, base) for b in ("chrome", "coccoc")},
             now=datetime.now().strftime("%A %Y-%m-%d %H:%M:%S"),
+            assistant_name=str(self.settings.get("assistant_name", "Mimi")),
+            recent_turns=self._recent_dialog(),
             locked=self.locked,
             followup=time.monotonic() < self.followup_until,
             free_listen=self.free_listen or forced_free,
@@ -672,9 +716,11 @@ class Hub:
         if counting or self.power.active:
             if any(contains_word(res.transcript, w) for w in CANCEL_WORDS):
                 await self.cancel_all()
-                self._record("voice", res.transcript, "Đã hủy", True)
+                reply = "Dạ, Mimi đã hủy ngay cho anh rồi nè!"
+                self._record("voice", res.transcript, reply, True)
                 await self.broadcast({"t": "said", "text": res.transcript})
-                await self.broadcast({"t": "result", "ok": True, "lines": ["Đã hủy"], "summary": "Đã hủy"})
+                await self.broadcast({"t": "result", "ok": True, "lines": [reply], "summary": "Đã hủy"})
+                self._spawn(self._speak(reply))
                 await self.set_status("done")
             else:
                 await self.set_status("idle")
@@ -682,9 +728,11 @@ class Hub:
         if alarm_on or self.alarms:
             if any(contains_word(res.transcript, w) for w in DISMISS_WORDS):
                 await self.dismiss_alarms()
-                self._record("voice", res.transcript, "Đã tắt báo thức", True)
+                reply = "Dạ, Mimi tắt chuông báo thức rồi ạ!"
+                self._record("voice", res.transcript, reply, True)
                 await self.broadcast({"t": "said", "text": res.transcript})
-                await self.broadcast({"t": "result", "ok": True, "lines": ["Đã tắt báo thức"], "summary": "Đã tắt báo thức"})
+                await self.broadcast({"t": "result", "ok": True, "lines": [reply], "summary": "Đã tắt báo thức"})
+                self._spawn(self._speak(reply))
                 await self.set_status("done")
             else:
                 await self.set_status("idle")
@@ -699,6 +747,7 @@ class Hub:
             await self.set_status("idle")
             return
         await self.broadcast({"t": "said", "text": res.transcript})
+        self._push_dialog("user", res.transcript)
         outcomes = [await self.execute_tool(c.name, c.args) for c in res.calls]
         if outcomes:
             lines = [o.line for o in outcomes]
@@ -710,14 +759,21 @@ class Hub:
                 summary = f"Đã mở {opens} mục"
             else:
                 summary = lines[-1]
-            self._record("voice", res.transcript, summary, ok)
-            await self.broadcast({"t": "result", "ok": ok, "lines": lines, "summary": summary})
-            speak = res.answer or next((o.speak for o in outcomes if o.speak), None)
-            if speak:
-                await self.broadcast({"t": "speak", "text": speak})
+            if not ok:
+                speak = f"Ơ, {summary[0].lower() + summary[1:] if summary else summary} nhé anh!"
+            else:
+                speak = res.answer or next((o.speak for o in outcomes if o.speak), None) or _cute_confirm(outcomes)
+            shown_lines = [speak] if (ok and res.answer) else lines
+            self._record("voice", res.transcript, speak, ok)
+            self._push_dialog("mimi", speak)
+            await self.broadcast({"t": "result", "ok": ok, "lines": shown_lines, "summary": summary})
+            self.followup_until = time.monotonic() + float(self.settings["followup_seconds"])
+            self._spawn(self._speak(speak))
         elif res.answer:
             self._record("voice", res.transcript, res.answer, True)
-            await self.broadcast({"t": "result", "ok": True, "lines": [res.answer], "summary": "Trả lời"})
-            await self.broadcast({"t": "speak", "text": res.answer})
-            self.followup_until = time.monotonic() + float(self.settings["followup_seconds"])
+            self._push_dialog("mimi", res.answer)
+            is_q = "?" in res.answer
+            await self.broadcast({"t": "result", "ok": True, "lines": [res.answer], "summary": "Mimi hỏi lại" if is_q else "Mimi trả lời"})
+            self.followup_until = time.monotonic() + max(30.0 if is_q else 0.0, float(self.settings["followup_seconds"]))
+            self._spawn(self._speak(res.answer))
         await self.set_status("done")
