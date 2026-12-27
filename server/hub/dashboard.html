@@ -78,6 +78,10 @@ th{border-top:0;color:var(--t3);font-size:12px}
         </label>
       </div>
       <div class="row">
+        <select id="voice-sel" style="flex:1;min-width:220px"></select>
+        <button id="test-voice">Nghe thử</button>
+      </div>
+      <div class="row">
         <input id="wake-in" placeholder="Từ khóa, ngăn bằng dấu phẩy" style="flex:1;min-width:200px">
         <input id="cd-in" type="number" min="3" max="30" style="width:88px" title="Giây đếm ngược tắt máy">
         <button class="primary" id="save-set">Lưu cài đặt</button>
@@ -139,6 +143,9 @@ async function load(init=false){
     $('free-cb').checked = !!state.settings.free_listen;
     $('wake-in').value = (state.settings.wake||[]).join(', ');
     $('cd-in').value = state.settings.countdown_seconds ?? 8;
+    const vs = state.voices || [];
+    $('voice-sel').innerHTML = vs.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
+    if(state.settings.tts_voice) $('voice-sel').value = state.settings.tts_voice;
   }
   const appTiles = (state.tiles||[]).filter(t => t.group !== 'power' && t.kind !== 'power');
   $('tile-list').innerHTML = appTiles.map(t => `
@@ -154,10 +161,22 @@ $('save-set').onclick = async () => {
   await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     direct_connect: $('direct-cb').checked,
     free_listen: $('free-cb').checked,
-    wake: wake.length ? wake : ['trợ lý','jarvis'],
+    tts_voice: $('voice-sel').value,
+    wake: wake.length ? wake : ['mimi','mi mi','trợ lý'],
     countdown_seconds: Number($('cd-in').value)||8,
   })});
-  toast('Đã lưu và đồng bộ sang điện thoại'); load();
+  toast('Đã lưu và đồng bộ giọng Mimi ngay lập tức'); load();
+};
+$('test-voice').onclick = async () => {
+  const btn = $('test-voice'); btn.disabled = true; btn.textContent = 'Đang tạo...';
+  try {
+    const r = await fetch('/api/test_voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({voice:$('voice-sel').value})});
+    const d = await r.json();
+    if(d.ok && d.audio_b64){
+      new Audio('data:audio/mpeg;base64,' + d.audio_b64).play();
+      toast('Đang phát giọng Mimi trên laptop và điện thoại');
+    } else { toast('Không tạo được giọng thử'); }
+  } finally { btn.disabled = false; btn.textContent = 'Nghe thử'; }
 };
 $('add-tile').onclick = async () => {
   const label = $('t-label').value.trim(), kind = $('t-kind').value, val = $('t-val').value.trim(), icon = $('t-icon').value;

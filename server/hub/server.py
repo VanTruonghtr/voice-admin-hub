@@ -11,7 +11,7 @@ from .ai import GeminiProvider
 from .config import Paths, default_root, is_dry_run, load_api_key, load_settings
 from .core import Client, Hub
 from .discovery import DiscoveryService
-from .tts import configure_tts
+from .tts import VOICE_PRESETS, configure_tts, synthesize_mimi
 
 log = logging.getLogger("hub.server")
 
@@ -124,6 +124,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
                 "metrics": hub.metrics,
                 "devices": devices,
                 "settings": hub.settings,
+                "voices": VOICE_PRESETS,
                 "tiles": hub.tiles.tiles,
                 "reminders": hub.timers.reminders_public(),
                 "history": list(hub.history),
@@ -154,6 +155,20 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
         await hub.broadcast(hub.config_message())
         return web.json_response({"ok": True, "tiles": hub.tiles.tiles})
 
+    async def handle_test_voice(request: web.Request) -> web.Response:
+        if not _is_loopback(request):
+            return web.Response(status=403, text="Localhost only")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        voice = str(body.get("voice") or hub.settings.get("tts_voice") or "vi-vn-assistant-8")
+        sample = str(body.get("text") or "Dạ, Mimi nghe nè anh ơi! Giọng này anh thấy có tự nhiên và dễ thương không ạ?")
+        audio_b64 = await synthesize_mimi(sample, voice=voice)
+        if audio_b64:
+            await hub.broadcast({"t": "speak", "text": sample, "audio_b64": audio_b64, "mime": "audio/mpeg"})
+        return web.json_response({"ok": bool(audio_b64), "voice": voice, "audio_b64": audio_b64, "mime": "audio/mpeg"})
+
     async def on_startup(app_inst: web.Application) -> None:
         await hub.start()
         if enable_discovery:
@@ -177,6 +192,7 @@ def create_app(hub: Hub, *, enable_discovery: bool = True) -> web.Application:
     app.router.add_get("/ws", handle_ws)
     app.router.add_get("/api/status", handle_status_api)
     app.router.add_post("/api/settings", handle_update_settings)
+    app.router.add_post("/api/test_voice", handle_test_voice)
     app.router.add_post("/api/tiles", handle_save_tiles)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
@@ -226,7 +242,7 @@ def main() -> None:
     configure_tts(
         api_key=api_key,
         model=str(settings.get("tts_model", "gemini-3.8-flash-tts")),
-        voice=str(settings.get("tts_voice", "Leda")),
+        voice=str(settings.get("tts_voice", "vi-vn-assistant-8")),
     )
     ai = None
     if api_key:

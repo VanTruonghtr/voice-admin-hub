@@ -21,7 +21,7 @@ from .pairing import PairingManager
 from .power import PowerManager, SystemOps
 from .tiles import TileStore, read_profiles
 from .timers import TimerManager
-from .tts import synthesize_mimi
+from .tts import configure_tts, synthesize_mimi
 from .util import contains_word, write_json
 from .vad import Vad, pcm_to_wav
 
@@ -223,12 +223,14 @@ class Hub:
 
     # ------------------------------------------------------------ settings update
     async def update_settings(self, patch: dict) -> dict:
-        allowed = {"assistant_name", "wake", "free_listen", "voice_reply", "direct_connect", "countdown_seconds", "followup_seconds", "model", "vad_min_rms"}
+        allowed = {"assistant_name", "wake", "free_listen", "voice_reply", "tts_voice", "direct_connect", "countdown_seconds", "followup_seconds", "model", "vad_min_rms"}
         for k, v in patch.items():
             if k in allowed:
                 self.settings[k] = v
         if "free_listen" in patch:
             self.free_listen = bool(self.settings["free_listen"])
+        if "tts_voice" in patch and self.settings.get("tts_voice"):
+            configure_tts(voice=str(self.settings["tts_voice"]))
         if "countdown_seconds" in patch:
             self.power.total = max(3, min(30, int(self.settings["countdown_seconds"])))
         write_json(self.paths.settings, self.settings)
@@ -589,6 +591,8 @@ class Hub:
                 return Outcome(True, self.actions.system_control(args.get("action", ""), args.get("value")))
             if name == "close_app":
                 return Outcome(True, self.actions.close_app(args.get("name", "")))
+            if name == "open_admin_tool":
+                return Outcome(True, self.actions.open_admin_tool(str(args.get("tool", ""))), "open")
             if name == "set_reminder":
                 delay = float(args.get("delay_seconds") or 0)
                 item = self.timers.add_reminder(str(args.get("label", "")), delay)
@@ -759,11 +763,14 @@ class Hub:
                 summary = f"Đã mở {opens} mục"
             else:
                 summary = lines[-1]
+            factual = next((o.speak for o in outcomes if o.speak), None)
             if not ok:
                 speak = f"Ơ, {summary[0].lower() + summary[1:] if summary else summary} nhé anh!"
+            elif factual:
+                speak = f"Dạ, {factual} ạ!"
             else:
-                speak = res.answer or next((o.speak for o in outcomes if o.speak), None) or _cute_confirm(outcomes)
-            shown_lines = [speak] if (ok and res.answer) else lines
+                speak = res.answer or _cute_confirm(outcomes)
+            shown_lines = [speak] if (ok and (factual or res.answer)) else lines
             self._record("voice", res.transcript, speak, ok)
             self._push_dialog("mimi", speak)
             await self.broadcast({"t": "result", "ok": ok, "lines": shown_lines, "summary": summary})

@@ -102,6 +102,8 @@ TOOLS = [
         {"level": N, "delta": N}),
     _fn("monitor_off", "Turn off only the laptop display without putting the PC to sleep."),
     _fn("system_status", "Report current laptop CPU, RAM, GPU, battery, disk free space and active reminders."),
+    _fn("open_admin_tool", "Open a Windows built-in admin/system tool: 'settings' (Windows Settings), 'taskmgr' (Task Manager), or 'terminal' (Admin Terminal).",
+        {"tool": {"type": "string", "enum": ["settings", "taskmgr", "terminal"]}}, ["tool"]),
     _fn("system_power", "Power control. shutdown/restart start an 8 second countdown the user can cancel.",
         {"action": {"type": "string", "enum": ["shutdown", "restart", "sleep", "lock", "cancel"]}, "delay_seconds": N}, ["action"]),
     _fn("system_control", "Volume and media keys.",
@@ -156,7 +158,8 @@ Quy tắc BẮT BUỘC:
    - Ở lượt sau khi anh trả lời bổ sung, dựa vào phần "Hội thoại gần đây" bên dưới để hiểu đúng ý, gọi đúng hàm hành động và điền reply xác nhận dễ thương!
 5. KHI HỎI ĐÁP THÔNG THƯỜNG / TRÒ CHUYỆN: điền câu trả lời tự nhiên, dễ thương, ngắn gọn (1-2 câu tiếng Việt) vào trường reply của report_speech.
 6. VĂN BẢN ĐỌC THÀNH TIẾNG: vì trường reply sẽ được đọc trực tiếp bằng giọng nói, KHÔNG dùng markdown, dấu sao (*), gạch đầu dòng, ngoặc vuông hay emoji.
-7. Chỉ dùng id trong danh sách ô bên dưới cho open_app. Thời gian hẹn tính bằng giây (delay_seconds). Không bao giờ chạy lệnh shell tùy ý.
+7. Chỉ dùng id trong danh sách ô bên dưới cho open_app. Với Cài đặt Windows / Settings, Task Manager hoặc Terminal Admin, gọi open_admin_tool (tool='settings' | 'taskmgr' | 'terminal'). Thời gian hẹn tính bằng giây (delay_seconds). Không bao giờ chạy lệnh shell tùy ý.
+8. Lưu ý sửa lỗi nghe nhầm tiếng Việt phổ biến khi đặt tham số tìm kiếm/lệnh: ví dụ "pháp nhạc / pháp bài" là "phát nhạc / phát bài", "mở setting" là mở Cài đặt Windows.
 
 Hội thoại gần đây:
 {history}

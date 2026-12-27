@@ -1,9 +1,9 @@
 """Natural expressive Vietnamese female TTS for Mimi.
 
-Primary engine: Gemini 3.8 Expressive TTS (`gemini-3.8-flash-tts`, v1beta, voice `Leda`, `vi-VN`)
-with natural conversational style direction and in-memory WAV -> MP3 transcoding (via ffmpeg)
-so Android MediaPlayer plays crisp ~40-50 KB MP3 clips directly with human breathing & intonation.
-Fallback engine: edge-tts (`vi-VN-HoaiMyNeural`, natural pitch +0Hz / rate +0%) if offline or API fails.
+Primary engine: Gemini 3.8 Expressive TTS (`gemini-3.8-flash-tts`, v1beta) using NATIVE Vietnamese
+female voices (default `vi-vn-assistant-8`: 24-year-old Vietnamese female companion/assistant voice),
+transcoded in-memory WAV -> MP3 (~40 KB) via ffmpeg for crisp Android MediaPlayer playback.
+Fallback / fast option: `edge:vi-VN-HoaiMyNeural` (natural pitch +0Hz, rate +0%).
 """
 from __future__ import annotations
 
@@ -18,18 +18,26 @@ from collections import OrderedDict
 log = logging.getLogger("hub.tts")
 
 DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts"
-DEFAULT_TTS_VOICE = "Leda"
+DEFAULT_TTS_VOICE = "vi-vn-assistant-8"
 MIMI_STYLE = (
-    "Speak in natural everyday Vietnamese like a warm, cheerful, cute young Vietnamese girl "
-    "chatting gently with someone close. Soft natural smile in voice, subtle natural breathing, "
-    "lively human cadence, expressive intonation, completely natural and never robotic."
+    "Speak naturally in everyday Vietnamese with a warm, friendly, gentle smile. "
+    "Natural conversational pacing and subtle breathing."
 )
+
+VOICE_PRESETS = [
+    {"id": "vi-vn-assistant-8", "label": "Mimi Trẻ Trung (Nữ 24t Việt Nam · Bạn đồng hành · Tự nhiên nhất)"},
+    {"id": "vi-vn-tutor-8", "label": "Mimi Năng Động (Nữ 22t Việt Nam · Giọng cao dễ thương)"},
+    {"id": "vi-vn-tutor-5", "label": "Mimi Dịu Dàng (Nữ 22t Việt Nam · Giọng trung ấm áp)"},
+    {"id": "vi-vn-csagent-4", "label": "Mimi Nhẹ Nhàng (Nữ 24t Việt Nam · Thân thiện, rõ ràng)"},
+    {"id": "vi-vn-assistant-2", "label": "Mimi Thư Giãn (Nữ Việt Nam · Trầm ấm, dễ chịu)"},
+    {"id": "edge:vi-VN-HoaiMyNeural", "label": "Hoài My Bản Xứ (Nhanh, miễn phí · Giọng Việt chuẩn)"},
+]
 
 EDGE_VOICE = "vi-VN-HoaiMyNeural"
 EDGE_RATE = "+0%"
 EDGE_PITCH = "+0Hz"
 
-_CACHE: OrderedDict[str, str] = OrderedDict()
+_CACHE: OrderedDict[tuple[str, str], str] = OrderedDict()
 _CACHE_MAX = 64
 
 _CLEAN_RE = re.compile(r"[*_`#~<>|\[\]]+")
@@ -42,16 +50,16 @@ _TTS_VOICE: str = DEFAULT_TTS_VOICE
 _CLIENT = None
 
 
-def configure_tts(*, api_key: str | None, model: str | None = None, voice: str | None = None) -> None:
+def configure_tts(*, api_key: str | None = None, model: str | None = None, voice: str | None = None) -> None:
     global _API_KEY, _TTS_MODEL, _TTS_VOICE, _CLIENT
     with _CFG_LOCK:
-        _API_KEY = (api_key or "").strip() or None
+        if api_key is not None:
+            _API_KEY = api_key.strip() or None
+            _CLIENT = None
         if model:
             _TTS_MODEL = model.strip()
         if voice:
             _TTS_VOICE = voice.strip()
-        _CLIENT = None
-        _CACHE.clear()
 
 
 def _get_client():
@@ -106,7 +114,7 @@ def _wav_to_mp3(wav_bytes: bytes) -> bytes | None:
     return None
 
 
-def _synth_gemini_sync(cleaned: str) -> bytes | None:
+def _synth_gemini_sync(cleaned: str, voice_id: str) -> bytes | None:
     client = _get_client()
     if client is None:
         return None
@@ -120,7 +128,7 @@ def _synth_gemini_sync(cleaned: str) -> bytes | None:
             }
         ],
         response_modalities=["audio"],
-        generation_config={"speech_config": [{"voice": _TTS_VOICE, "language": "vi-VN"}]},
+        generation_config={"speech_config": [{"voice": voice_id, "language": "vi-VN"}]},
         store=False,
     )
     aud = getattr(inter, "output_audio", None)
@@ -132,10 +140,10 @@ def _synth_gemini_sync(cleaned: str) -> bytes | None:
     return _wav_to_mp3(wav_bytes) or wav_bytes
 
 
-async def _synth_edge_fallback(cleaned: str) -> bytes | None:
+async def _synth_edge_fallback(cleaned: str, edge_voice: str = EDGE_VOICE) -> bytes | None:
     import edge_tts
 
-    comm = edge_tts.Communicate(cleaned, voice=EDGE_VOICE, rate=EDGE_RATE, pitch=EDGE_PITCH)
+    comm = edge_tts.Communicate(cleaned, voice=edge_voice, rate=EDGE_RATE, pitch=EDGE_PITCH)
     buf = bytearray()
     async for chunk in comm.stream():
         if chunk.get("type") == "audio":
@@ -143,32 +151,40 @@ async def _synth_edge_fallback(cleaned: str) -> bytes | None:
     return bytes(buf) if buf else None
 
 
-async def synthesize_mimi(text: str, *, timeout_s: float = 12.0) -> str | None:
-    """Synthesize natural expressive Vietnamese female voice for Mimi (base64 MP3)."""
+async def synthesize_mimi(text: str, *, voice: str | None = None, timeout_s: float = 12.0) -> str | None:
+    """Synthesize natural Vietnamese female voice for Mimi (base64 MP3)."""
     cleaned = clean_for_speech(text)
     if not cleaned:
         return None
-    cached = _CACHE.get(cleaned)
+    chosen = (voice or _TTS_VOICE or DEFAULT_TTS_VOICE).strip()
+    cache_key = (chosen, cleaned)
+    cached = _CACHE.get(cache_key)
     if cached is not None:
-        _CACHE.move_to_end(cleaned)
+        _CACHE.move_to_end(cache_key)
         return cached
 
     raw: bytes | None = None
-    if _API_KEY:
+    if chosen.startswith("edge:"):
         try:
-            raw = await asyncio.wait_for(asyncio.to_thread(_synth_gemini_sync, cleaned), timeout=timeout_s)
+            raw = await asyncio.wait_for(_synth_edge_fallback(cleaned, chosen.split(":", 1)[1] or EDGE_VOICE), timeout=6.0)
         except Exception as e:
-            log.warning("Gemini 3.8 TTS failed (%s), falling back to natural edge-tts", e)
-
-    if not raw:
-        try:
-            raw = await asyncio.wait_for(_synth_edge_fallback(cleaned), timeout=6.0)
-        except Exception as e:
-            log.warning("edge-tts fallback failed: %s", e)
+            log.warning("edge-tts failed: %s", e)
             return None
+    else:
+        if _API_KEY:
+            try:
+                raw = await asyncio.wait_for(asyncio.to_thread(_synth_gemini_sync, cleaned, chosen), timeout=timeout_s)
+            except Exception as e:
+                log.warning("Gemini 3.8 TTS (%s) failed (%s), falling back to HoaiMyNeural", chosen, e)
+        if not raw:
+            try:
+                raw = await asyncio.wait_for(_synth_edge_fallback(cleaned), timeout=6.0)
+            except Exception as e:
+                log.warning("edge-tts fallback failed: %s", e)
+                return None
 
     b64 = base64.b64encode(raw).decode("ascii")
-    _CACHE[cleaned] = b64
+    _CACHE[cache_key] = b64
     if len(_CACHE) > _CACHE_MAX:
         _CACHE.popitem(last=False)
     return b64

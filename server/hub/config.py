@@ -17,7 +17,7 @@ DEFAULT_SETTINGS = {
     "assistant_name": "Mimi",
     "model": "gemini-3.5-flash-lite",
     "tts_model": "gemini-3.8-flash-tts",
-    "tts_voice": "Leda",
+    "tts_voice": "vi-vn-assistant-8",
     "wake": ["mimi", "mi mi", "mimi ơi", "trợ lý"],
     "free_listen": True,
     "voice_reply": True,

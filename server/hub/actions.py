@@ -131,6 +131,7 @@ ALLOWED_TOOLS = {
     "system_power",
     "system_control",
     "system_status",
+    "open_admin_tool",
     "close_app",
 }
 
@@ -171,6 +172,12 @@ def normalize_url(url: str) -> str:
     url = (url or "").strip()
     if not url:
         raise ActionError("Thiếu địa chỉ web")
+    low = url.lower()
+    if low.startswith("ms-settings:"):
+        page = url[len("ms-settings:"):]
+        if all(c.isalnum() or c in "-_/" for c in page):
+            return "ms-settings:" + page
+        raise ActionError("Địa chỉ Cài đặt Windows không hợp lệ")
     if "://" not in url:
         url = "https://" + url
     p = urlparse(url)
@@ -656,6 +663,9 @@ class Actions:
             if not self.dry_run:
                 self._popen(["taskmgr.exe"])
             return "Task Manager"
+        if t in ("settings", "setting", "caidat"):
+            self._startfile("ms-settings:")
+            return "Cài đặt Windows"
         raise ActionError(f"Công cụ không hỗ trợ: {tool}")
 
     # --- tiles ------------------------------------------------------
