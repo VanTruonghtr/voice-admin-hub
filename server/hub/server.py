@@ -11,6 +11,7 @@ from .ai import GeminiProvider
 from .config import Paths, default_root, is_dry_run, load_api_key, load_settings
 from .core import Client, Hub
 from .discovery import DiscoveryService
+from .tts import configure_tts
 
 log = logging.getLogger("hub.server")
 
@@ -222,6 +223,11 @@ def main() -> None:
     direct = bool(settings.get("direct_connect", True))
 
     api_key = load_api_key(paths)
+    configure_tts(
+        api_key=api_key,
+        model=str(settings.get("tts_model", "gemini-3.8-flash-tts")),
+        voice=str(settings.get("tts_voice", "Leda")),
+    )
     ai = None
     if api_key:
         try:
