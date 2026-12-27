@@ -33,6 +33,8 @@ NEEDS_UNLOCK = {
     "open_app",
     "open_browser_profile",
     "open_url",
+    "play_youtube",
+    "youtube_control",
     "search_youtube",
     "search_web",
     "open_folder",
@@ -529,6 +531,14 @@ class Hub:
                 return Outcome(True, line, "open")
             if name == "open_url":
                 return Outcome(True, self.actions.open_url(args.get("url", ""), args.get("browser"), args.get("profile")), "open")
+            if name == "play_youtube":
+                line = await asyncio.to_thread(
+                    self.actions.play_youtube, args.get("query", ""), args.get("browser"), args.get("profile")
+                )
+                return Outcome(True, line, "open")
+            if name == "youtube_control":
+                line = await asyncio.to_thread(self.actions.youtube_control, str(args.get("action", "play_pause")))
+                return Outcome(True, line)
             if name == "search_youtube":
                 return Outcome(True, self.actions.search_youtube(args.get("query", ""), args.get("browser"), args.get("profile")), "open")
             if name == "search_web":

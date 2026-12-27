@@ -80,7 +80,11 @@ TOOLS = [
     _fn("open_browser_profile", "Open a browser with a specific profile, optionally at a URL.",
         {"browser": {"type": "string", "enum": ["chrome", "coccoc"]}, "profile": S, "url": S}, ["browser", "profile"]),
     _fn("open_url", "Open a web address, optionally in a given browser/profile.", {"url": S, "browser": S, "profile": S}, ["url"]),
-    _fn("search_youtube", "Search for a video or topic directly on YouTube.",
+    _fn("play_youtube", "Search YouTube and IMMEDIATELY AUTO-PLAY the first matching video (watch?v=...). ALWAYS prefer this over search_youtube whenever the user says phát / bật / mở nhạc / nghe bài / phát video / phát đi.",
+        {"query": S, "browser": S, "profile": S}, ["query"]),
+    _fn("youtube_control", "Control an already-open YouTube video player on the laptop (focuses the YouTube window and presses native player keys).",
+        {"action": {"type": "string", "enum": ["play_pause", "next", "fullscreen", "mute", "forward", "backward"]}}, ["action"]),
+    _fn("search_youtube", "Open ONLY the YouTube search results page without autoplaying (use only when user explicitly asks to browse search results).",
         {"query": S, "browser": S, "profile": S}, ["query"]),
     _fn("search_web", "Search for a query on Google.",
         {"query": S, "browser": S, "profile": S}, ["query"]),
@@ -178,6 +182,7 @@ Quy tắc BẮT BUỘC:
 8. VĂN BẢN ĐỌC THÀNH TIẾNG: vì trường reply sẽ được đọc trực tiếp bằng giọng nói, KHÔNG dùng markdown, dấu sao (*), gạch đầu dòng, ngoặc vuông hay emoji.
 9. Chỉ dùng id trong danh sách ô bên dưới cho open_app. Với Cài đặt Windows / Settings, Task Manager hoặc Terminal Admin, gọi open_admin_tool (tool='settings' | 'taskmgr' | 'terminal'). Thời gian hẹn tính bằng giây (delay_seconds). Không bao giờ chạy lệnh shell tùy ý.
 10. Tự sửa lỗi nghe nhầm tiếng Việt phổ biến khi đặt tham số tìm kiếm/lệnh: ví dụ "pháp nhạc / pháp bài" -> "phát nhạc / phát bài", "mở setting" -> Cài đặt Windows.
+11. ĐIỀU KHIỂN YOUTUBE: Khi anh bảo "phát nhạc ...", "bật bài ...", "nghe ...", "mở YouTube phát ...", hoặc sau khi tìm kiếm anh bảo "phát đi / bật video đầu tiên", PHẢI gọi `play_youtube` (mở thẳng link video để tự phát ngay, không chỉ mở trang tìm kiếm!). Khi đang mở video YouTube mà anh bảo tạm dừng/phát tiếp/bài sau/toàn màn hình/tua/tắt tiếng, gọi `youtube_control`.
 
 Trạng thái laptop hiện tại:
 {live_ctx}

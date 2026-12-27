@@ -333,6 +333,11 @@ def test_mimi_long_term_memory_persists_and_injects(tmp_path: Path) -> None:
             assert out.ok
             out2 = await hub1.execute_tool("open_admin_tool", {"tool": "settings"})
             assert out2.ok and "Cài đặt" in out2.line
+            out3 = await hub1.execute_tool("play_youtube", {"query": "lofi chill", "browser": "coccoc"})
+            assert out3.ok and "lofi chill" in out3.line
+            assert any(a[0] == "launch" and any("youtube.com/watch?v=" in x for x in a[1]) for a in hub1.actions.executed)
+            out4 = await hub1.execute_tool("youtube_control", {"action": "fullscreen"})
+            assert out4.ok
         finally:
             await hub1.close()
 

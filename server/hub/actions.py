@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import ctypes
+import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote_plus, urlparse
@@ -35,6 +38,12 @@ if sys.platform == "win32":
     _u32.GetWindowTextW.restype = ctypes.c_int
     _u32.IsWindowVisible.argtypes = [wintypes.HWND]
     _u32.IsWindowVisible.restype = wintypes.BOOL
+    _u32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    _u32.SetForegroundWindow.restype = wintypes.BOOL
+    _u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    _u32.ShowWindow.restype = wintypes.BOOL
+    _u32.IsIconic.argtypes = [wintypes.HWND]
+    _u32.IsIconic.restype = wintypes.BOOL
     _u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     _u32.GetWindowThreadProcessId.restype = wintypes.DWORD
     _WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -113,6 +122,8 @@ ALLOWED_TOOLS = {
     "open_app",
     "open_browser_profile",
     "open_url",
+    "play_youtube",
+    "youtube_control",
     "search_youtube",
     "search_web",
     "open_folder",
@@ -386,6 +397,68 @@ def _vk_for_token(tok: str) -> int:
     raise ActionError(f"Phím không hỗ trợ: {tok}")
 
 
+def _resolve_youtube_first(query: str) -> tuple[str | None, str]:
+    """Fetch YouTube search HTML and extract the first real videoId + title (~0.5s, no API key)."""
+    url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        m = re.search(
+            r'"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"((?:\\.|[^"\\])+)"',
+            html,
+        )
+        if m:
+            vid, raw_title = m.group(1), m.group(2)
+            try:
+                title = json.loads(f'"{raw_title}"')
+            except Exception:
+                title = raw_title
+            return vid, str(title).strip()[:64]
+        m2 = re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
+        if m2:
+            return m2.group(1), query
+    except Exception as e:
+        log.warning("resolve_youtube_first failed for %r: %s", query, e)
+    return None, query
+
+
+def _focus_youtube_window() -> bool:
+    """Bring the visible YouTube browser window to foreground so player shortcuts work."""
+    if sys.platform != "win32" or _u32 is None:
+        return False
+    hits: list[int] = []
+
+    def cb(hwnd, _lp):
+        if not _u32.IsWindowVisible(hwnd):
+            return True
+        n = _u32.GetWindowTextLengthW(hwnd)
+        if n <= 0 or n > 260:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        _u32.GetWindowTextW(hwnd, buf, n + 1)
+        if "youtube" in buf.value.lower():
+            hits.append(hwnd)
+            return False
+        return True
+
+    _u32.EnumWindows(_WNDENUMPROC(cb), 0)
+    if not hits:
+        return False
+    hwnd = hits[0]
+    if _u32.IsIconic(hwnd):
+        _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    _u32.SetForegroundWindow(hwnd)
+    time.sleep(0.08)
+    return True
+
+
 class Actions:
     def __init__(self, dry_run: bool, local_app: Path | None = None) -> None:
         self.dry_run = dry_run
@@ -393,6 +466,8 @@ class Actions:
         self.executed: list[tuple] = []
         self.brightness = 70
         self.awake = False
+        self.last_yt_query = ""
+        self.last_yt_browser: str | None = None
 
     def _popen(self, argv: list[str]) -> None:
         self.executed.append(("launch", argv))
@@ -447,10 +522,72 @@ class Actions:
         self._startfile(url)
         return "Mở " + urlparse(url).netloc.removeprefix("www.")
 
+    def play_youtube(self, query: str, browser: str | None = None, profile: str | None = None) -> str:
+        q = (query or "").strip() or self.last_yt_query
+        br = browser or self.last_yt_browser
+        if not q:
+            return self.open_url("https://www.youtube.com", br, profile)
+        self.last_yt_query = q
+        if br:
+            self.last_yt_browser = br
+        if self.dry_run:
+            url = f"https://www.youtube.com/watch?v=dryrun12345"
+            self.open_url(url, br, profile)
+            return f"Phát YouTube: {q}"
+        vid, title = _resolve_youtube_first(q)
+        if vid:
+            self.open_url(f"https://www.youtube.com/watch?v={vid}", br, profile)
+            return f"Đang phát: {title}"
+        self.open_url(f"https://www.youtube.com/results?search_query={quote_plus(q)}", br, profile)
+        return f"YouTube: {q}"
+
+    def youtube_control(self, action: str) -> str:
+        act = (action or "").strip().lower()
+        self.executed.append(("youtube_control", act))
+        if self.dry_run:
+            return f"YouTube: {act}"
+        focused = _focus_youtube_window()
+        if act in ("play", "pause", "play_pause", "toggle"):
+            if focused:
+                self.press_hotkey("k")
+            else:
+                self._key(VK["play_pause"], 1)
+            return "Đã phát/tạm dừng YouTube"
+        if act in ("next", "skip"):
+            if focused:
+                self.press_hotkey("shift+n")
+            else:
+                self._key(VK["next"], 1)
+            return "Đã chuyển video YouTube tiếp theo"
+        if act in ("fullscreen", "full"):
+            if not focused:
+                raise ActionError("Không thấy cửa sổ YouTube đang mở")
+            self.press_hotkey("f")
+            return "Đã bật/tắt toàn màn hình YouTube"
+        if act in ("mute", "unmute"):
+            if not focused:
+                raise ActionError("Không thấy cửa sổ YouTube đang mở")
+            self.press_hotkey("m")
+            return "Đã bật/tắt tiếng video YouTube"
+        if act in ("forward", "seek_forward"):
+            if not focused:
+                raise ActionError("Không thấy cửa sổ YouTube đang mở")
+            self.press_hotkey("l")
+            return "Đã tua tới 10 giây"
+        if act in ("backward", "rewind", "seek_backward"):
+            if not focused:
+                raise ActionError("Không thấy cửa sổ YouTube đang mở")
+            self.press_hotkey("j")
+            return "Đã tua lùi 10 giây"
+        raise ActionError(f"Thao tác YouTube không hỗ trợ: {action}")
+
     def search_youtube(self, query: str, browser: str | None = None, profile: str | None = None) -> str:
         q = (query or "").strip()
         if not q:
             return self.open_url("https://www.youtube.com", browser, profile)
+        self.last_yt_query = q
+        if browser:
+            self.last_yt_browser = browser
         url = f"https://www.youtube.com/results?search_query={quote_plus(q)}"
         self.open_url(url, browser, profile)
         return f"YouTube: {q}"
